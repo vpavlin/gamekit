@@ -26,7 +26,8 @@ an [issue](https://github.com/vpavlin/gamekit/issues/new), with:
 Installing a game runs its native code on the player's machine, so this is a code review and not
 only a playtest.
 
-1. `sdk/check-game.sh` passes: tests, current SDK copy, a verifier without imports that agrees with the native rules.
+1. `sdk/check-game.sh` passes: its own icon, new versions, tests, current SDK copy, every mode costs proof of work, a
+   verifier without imports that agrees with the native rules. Send the [definition of done](build-a-game.md#3-definition-of-done) with it.
 2. The verifier builds from your commit to the sha256 you sent.
 3. We read the core and the view: what it opens, sends and stores, and that it uses nothing it doesn't need.
 4. We play it.
