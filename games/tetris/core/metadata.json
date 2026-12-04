@@ -1,0 +1,42 @@
+{
+  "name": "tetris_core",
+  "display_name": "Tetris Core",
+  "icon": "icon.png",
+  "version": "0.3.2",
+  "type": "core",
+  "interface": "universal",
+  "category": "games",
+  "description": "Tetris on gamekit (the Logos game SDK): clear lines to earn chunks of work and digest each with proof of work, the game loop and record, the check of a finished game, an RLN membership claim for a win (produce_auth / verify_auth), and the leaderboard (scores checked by replay, over Logos Delivery)",
+  "main": "tetris_core_plugin",
+  "dependencies": [
+    {
+      "name": "delivery_module",
+      "version": ">=0.4.0"
+    }
+  ],
+  "nix": {
+    "packages": {
+      "build": [
+        "libsodium",
+        "curl"
+      ],
+      "runtime": [
+        "libsodium",
+        "curl"
+      ]
+    },
+    "external_libraries": [],
+    "cmake": {
+      "find_packages": [],
+      "extra_sources": [],
+      "extra_include_dirs": [
+        "src",
+        "gk"
+      ],
+      "extra_link_libraries": []
+    }
+  },
+  "optional_dependencies": [
+    "rln_module"
+  ]
+}
