@@ -16,7 +16,8 @@ node needs to send on Logos Messaging). You write the rules and the view; gameki
 `https://arcade.vpavlin.xyz/logos-repo.json`
 and install **Logos Arcade**. It lists the games, opens or installs them, and shows their high scores.
 
-**Make a game:** start with the [guide](docs/guide.md). **Get it into the Arcade:** [submit it](docs/submit.md).
+**Make a game:** follow [build-a-game.md](docs/build-a-game.md) (the path and the definition of done; the
+[guide](docs/guide.md) is the reference). **Get it into the Arcade:** [submit it](docs/submit.md).
 
 Status: early (**v0.1**), on the Logos testnet. Three games work and are tested:
 [Grassroots](games/grassroots) (a maze chase), [Skyway](games/skyway) (an 8-bit stunt racer) and
@@ -30,14 +31,15 @@ membership won in a game (Grassroots) was registered through our gifter on 2 Dec
 | [`sdk/vendor.sh`](sdk/vendor.sh) | copies `sdk/gk` into a game core (and `sdk/qml/GameShell.qml` into its view) |
 | [`sdk/test`](sdk/test) | the test kit every game's tests run on (replay, tamper, claim checks) |
 | [`sdk/harness`](sdk/harness) | screenshots of a game's view against its real module surface, in-process |
-| [`sdk/check-game.sh`](sdk/check-game.sh) | everything a game must pass, in one go |
+| [`sdk/check-game.sh`](sdk/check-game.sh) | everything a game must pass, in one go (packaging, tests, every mode costs work, verifier) |
 | [`games/grassroots`](games/grassroots) | a maze chase on gamekit: core module, view, verifier, tests |
 | [`games/skyway`](games/skyway) | an 8-bit stunt racer on gamekit: core module, view, verifier, tests |
 | [`games/bubble`](games/bubble) | grow by eating, with an endless mode for the leaderboard |
 | [`arcade`](arcade) | the Logos Arcade: a signed directory of games, their high scores (checked by each game's WASM verifier), Play via Basecamp intents |
 | [`gifter`](gifter) | `gamekit_gifter`: the allocator's `gk-play` auth vector for every allowlisted game, on WASM verifiers |
 | [`arcade/repo`](arcade/repo) | the Arcade's Basecamp repository: approved games, mirrored |
-| [`docs/guide.md`](docs/guide.md) | how to build a game on gamekit and get it allowlisted |
+| [`docs/build-a-game.md`](docs/build-a-game.md) | build a game step by step, and the definition of done before a release |
+| [`docs/guide.md`](docs/guide.md) | the reference: interfaces, formats, getting allowlisted |
 | [`docs/submit.md`](docs/submit.md) | how to get a game into the Arcade, and how we review it |
 
 ## Quick look
