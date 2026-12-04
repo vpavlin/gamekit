@@ -2,7 +2,7 @@
   "name": "tetris",
   "display_name": "Tetris",
   "icon": "icon.png",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "type": "ui_qml",
   "category": "games",
   "description": "Tetris on gamekit: clear thirty lines, every five lines a chunk of provable work, and claim an RLN membership for a win. Every score on the board is replayed and checked",

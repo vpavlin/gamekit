@@ -211,7 +211,9 @@ Item {
             board.requestPaint()
             root.repaintSmall()
             if (f.over && root.screen === "play") {
-                if (f.won) root.screen = "checking"
+                // An endless game never "wins": it ends by topping out or a give-up, and that run is the
+                // score. Check it like a win, or Submit stays disabled forever.
+                if (f.won || root.endless) root.screen = "checking"
                 else { root.screen = "over"; root.message = f.why === "time" ? "Out of time." : ("The game stopped: " + f.why) }
             }
             if (root.screen === "checking" && f.check && f.check.state === "done") {
