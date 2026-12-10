@@ -1,7 +1,7 @@
 {
  "t": "gamekit-arcade-index",
  "v": 1,
- "seq": 8,
+ "seq": 9,
  "proposeLink": "whisperbox://form?id=form-6d357a61&by=0x32c4a28b54b3bc24fa82e6b5facf1fcd248f40aa",
  "games": [
   {
@@ -143,6 +143,47 @@
    ],
    "membership": true,
    "category": "Arena"
+  },
+  {
+   "id": "stackfall",
+   "name": "Stackfall",
+   "app": "stackfall",
+   "core": "stackfall_core",
+   "tagline": "Falling blocks: clear lines, prove the work",
+   "blurb": "Seven pieces fall from a bag shuffled by public randomness. Clear lines; every five lines is a chunk of work that counts once your machine has digested it with proof of work. Clear thirty to claim an RLN membership; in endless mode the lines you clear are your score.",
+   "controls": "←/→ move, ↑ or Space rotate, Z rotate back, ↓ soft drop, X hard drop, C hold, P pause",
+   "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAAIUklEQVR4nO3dL88lRRYH4GIzn2IyGYUgqzYIBGIFAkWQBIHYrNysQuyHWIHaIAkCQZAEhUAgEAiyaoNYRQhfg1V356Zz++3u2/Xn1D3Po0YMXYf7vudXVT19u0oBAAAAAAAAAB7Fa6ML2Ovtt978fXQNcMQPP/4Uvr/CFqjheTQRAyFUQZqeLKKEwfAi9jb9L7/+1roUqOrli+e7/t7IMBg28Fbja3gezVYgjAiC7gM+1fianiyeCoOeQdA1ANaaX+OT1VoQ9AqBLoNofHjaqCBoHgC3ml/jw223gqBlCDQNgGXza3zYZxkErUKgyUXN+nBej9XAH2perBTND7Xc6pvaD8tVTRNLfmij1Zag2gpA80M7y36qtRKovgUoRfNDCy36qkoAXKeR5od2rvurxirgdAD4Bh+Mc7b/TgWAfT/0V/N+QLV7AJof+qnVb3cHgH0/jFXjfsBdAWDfD/Hc05entwBmfxjnbP8dDgCzP8R1tD9PrQDM/jDemT48FABmf4jvSJ/evQIw+0Mc9/Zjk+8CAHPYHQD+3R9iu+e5ACsASEwAQGK7AsDyH+ZwdBtgBQCJCQBITABAYpsBYP8PczlyH8AKABITAJCYAIDEno0u4NH8+6u/VL/mnz74vPo1oRQBUE2Lxl9eWxBQmy1ABS2bf8Q45CEATurdlEKAmgQAJCYAThg1G1sFUIsAgMQEACQmACAxAQCJCQBITABAYgIAEhMAkJgAgMQEACQmACAxAQCJCQBITABAYgIAEhMAkJgAgMQEACQmACAxAQCJCYATRh3U4YAQahEAkJgAOKn3bGz2pyYBUEGvptT81OZw0Eouzel0YGYiACrTrMzEFgASEwCQmC1AZVHuAaiDPV7b+gtvv/Xm75c///Lrb22rmViPE3v3/OKrg1JKefni+f///MOPP632uS1ABb2O694aRx0cJQBO6v1LuDaeOriHAIDEBMAJo2af5bjqGDPuIxAAkJgAgMQEACQmACAxAQCJCQBITABAYgIAEhMAkJgAgMQEACQmACAxAQCJCQBITABAYgIAEhMAkJgAgMQEACQmACAxAXDCqIMpluOqY8y4j0AAQGIC4KTes8/aeOrgHgKggl6/hFvjqIOjHA5aWZTTcNWR297DQQUAPCCnAwObBAAkJgAgMQEAiQkASEwAQGICABITAJCYAIDEBAAkJgAgMQEAiQkASEwAQGICABITAJDYs9EF1PTHN16vdq3//PxfdaijSR2RWAFAYgIAEvNOQHhA3gkIbBIAkJgAgMQEACQmACAxAQCJCQBITABAYgIAEhMAkJgAgMQEACQmACAxAQCJCQBITABAYg/zTsD3Pv6u+jW/+eSd6tdkjHc++bD6Nb/7+Mvq1+xt+jcCtWj8JUEwrxaNvxQxCFK8EahH8/cch7p6NH/PcVqYNgB6N6UQmEvvppw1BKYNAOC8KQNg1GxsFTCHUbPxjKuAKQMAqEMAQGICABITAJCYAIDEBAAkJgAgMQEAiQkASEwAQGICABITAJCYAIDEBAAkJgAgMQEAiQkASEwAQGICABITAJDYlAEw6qAOB4TMYdRBHREPCNkyZQAAdUwbAL1nY7P/XHrPxjPO/qVMHACl9GtKzT+nXk05a/OX8gCHg144HZinZDsdeO/hoA8TAMArKU4HBs4RAJDYs9EF1BLlHsD3f61/3+DPn817KGmUvXeUOqKZ/h5AjxN79wRBi8ZfmikIepyUu6cBo9TRW4p7AL2O694ap0fz9xznrF7HZG+NE6WOyKYNgF7NvzVe76aMHgK9m2FtvCh1RDdtAADnTRkAvWf/tXFHzcZRVwGjZsHluFHqmMGUAQDUIQAgMQEAiQkASEwAQGICABITAJCYAIDEBAAkJgAgMQEAiQkASEwAQGICABITAJCYAIDEBAAkJgAgMQEAiQkASGzKABh1au9y3FEHdUQ9IGTUARnLcaPUMYMpAwCoY9oA6L0KWBuv92wcdfa/6D0Lro0XpY7opg2AUvqFwNY4vZoyevNf9GqGrXGi1BHZ9IeDXjgdOKYop/JGqaOXvYeDPkwAAK+kOB0YOGczAK7T4zpVgJj2zv6llPKseTWd/Otv9ffJf//0+H4+Sh1R7kVE+Tyi1BHN5j2AUmLfB2jxg13a84OOUkePk4P3BEGUzyNKHT0dWQFMfQ+gxw93zzhR6uh1bPjWOFE+jyh1RLYrACLeB+j9oa+NF6WOXs2/NV6UzyNKHb0dmf1LmXwFAJwzZQCMStvluFHq6D37r40b5fOIUscMdgdAxG0A8MrR5X8pk64AgDruDgCrAIjj3n48FAB7lxXAOEf69NQWwCoAxjvTh4cDwCoA4jran6dvAloFwDhn+++uALAKgHju6cu7VwCeC4Cx7vl3/6VqzwEIAeinVr+dCoBl6ggBaG/ZZ2e25KdXAO4HwDhn+6/KFsD9AOijxr7/WpPvAggBqK9FX1ULAPcDoJ2a+/5rVVcAt0JAEMD9bvVQzftu1bcAt4oTAnDcrb6pfdO9yWvBL0Vev0345Yvn4d4oDFG1nPWvNX0hiC0BHNN6yb/U/I1Aa1sCQQCvrPVE6+dsuj7Ec70luHbP1mDECxhvHQARpY4RLwa9dUBIlM8jSh1b1ibCXg/YdX0n4Nr/lBUB2Tz1O9/z6dphj/GurQYu9qwKeqb8U+kepY6eq4CnjgeL8nlEqeNia5Ib8Vj98Of4t4LgYi0Qopz9FqUOZwPGqWPvqnbk92mGB8C1vWFwyz/e/6JmKaWUUv759UfT1vHFu29Ur+Ojb38+/N9E+Tyi1HER5Ut0IYq45UwYQERRmv5auILWCARmE7HhAQAAAAAAgIf3P3pBOBy+por5AAAAAElFTkSuQmCC",
+   "repos": [
+    {
+     "label": "Logos Arcade repository",
+     "url": "https://raw.githubusercontent.com/vpavlin/gamekit/main/arcade/repo/logos-repo.json"
+    }
+   ],
+   "score": {
+    "unit": "lines",
+    "lowerIsBetter": false,
+    "label": "most lines, endless"
+   },
+   "rules": [
+    {
+     "version": 1,
+     "verifierSha256": "d83ba8b0b0e940821328cf6f8838e8b56da6a71dd068fb5c53c0e570324bd8b3",
+     "verifierUrl": "https://github.com/vpavlin/gamekit/releases/download/stackfall-v0.1.0/stackfall-verifier.wasm",
+     "params": {
+      "goal": 0,
+      "chunk": 5,
+      "minTicks": 0,
+      "maxTicks": 216000,
+      "endless": true
+     },
+     "pow": {
+      "bits": 10,
+      "memKiB": 8192
+     }
+    }
+   ],
+   "membership": true,
+   "category": "Puzzle"
   }
  ]
 }
