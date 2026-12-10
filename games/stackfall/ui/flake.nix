@@ -6,10 +6,9 @@
     # The core this view was built and tested with (a path: input can't be fetched by CI).
     # Pinned to the commit that ADDS the game: the skyway pin pointed at a commit made before skyway
     # existed in that tree, so `nix build` here failed with "flake.nix does not exist".
-    # RE-POINT AT vpavlin/gamekit@<merge commit> once the PR lands — a release must not pin a fork.
       # It names the COMMIT BEFORE the one that carries this line, because a flake cannot pin its own
       # commit: the pin lags by one, and that is only safe while the core does not change in between.
-    stackfall_core.url = "github:jimmy-claw/gamekit/8c78ae495e14b3c8cfd7d1a75313073b73f8456a?dir=games/stackfall/core";
+    stackfall_core.url = "github:vpavlin/gamekit/c92a86b07a4c09b591f7e28ddcd3b7938ad5f0f4?dir=games/stackfall/core";
     stackfall_core.inputs.logos-module-builder.follows = "logos-module-builder";
   };
 
