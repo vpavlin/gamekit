@@ -341,6 +341,33 @@
   ]
  },
  {
+  "game": "stackfall",
+  "name": "stackfall",
+  "version": "0.1.0",
+  "sha256": "f4e008691b2ebe951d62ed8a66541626ce321ee6369a0dab4a43ebc76e93a5c0",
+  "source": "vpavlin/gamekit@5e9ee81ee0d9d02c57c6699616d4bfafa823643b",
+  "from": "logos-stackfall-module.lgx",
+  "approved": "2026-12-10",
+  "dependencies": [
+   "stackfall_core"
+  ]
+ },
+ {
+  "game": "stackfall",
+  "name": "stackfall_core",
+  "version": "0.1.0",
+  "sha256": "cd89d4377e5ddf95206a20c8922c42a1bcf1fdab8619b8bd574a0b0f38066aa8",
+  "source": "vpavlin/gamekit@5e9ee81ee0d9d02c57c6699616d4bfafa823643b",
+  "from": "logos-stackfall_core-module.lgx",
+  "approved": "2026-12-10",
+  "dependencies": [
+   {
+    "name": "delivery_module",
+    "version": ">=0.4.0"
+   }
+  ]
+ },
+ {
   "game": "whisperbox",
   "name": "whisperbox_core",
   "version": "1.3.2",
