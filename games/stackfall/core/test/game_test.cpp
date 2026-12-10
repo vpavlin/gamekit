@@ -1,8 +1,8 @@
-// Tetris's tests: gamekit's test kit (sdk/test/testkit.h — replay, tamper, claim) with a placement bot,
-// the size of a won claim's record, and a smoke test of the module surface (tetris_host) in-process.
+// Stackfall's tests: gamekit's test kit (sdk/test/testkit.h — replay, tamper, claim) with a placement bot,
+// the size of a won claim's record, and a smoke test of the module surface (stackfall_host) in-process.
 // usage: game_test [games] [--show]
-#include "tetris.h"
-#include "tetris_host.h"
+#include "stackfall.h"
+#include "stackfall_host.h"
 #include "bot.h"
 #include "check.h"
 #include "claim.h"
@@ -16,7 +16,7 @@
 #include <set>
 #include <utility>
 
-using namespace tetris;
+using namespace stackfall;
 using nlohmann::json;
 static int fails = 0;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL %s:%d ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)

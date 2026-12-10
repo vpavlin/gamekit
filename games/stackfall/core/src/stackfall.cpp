@@ -1,4 +1,4 @@
-// Tetris's rules. See tetris.h for the shape of the contract with gamekit.
+// Stackfall's rules. See stackfall.h for the shape of the contract with gamekit.
 //
 // Determinism notes that cost real bugs elsewhere in this SDK, so they are written down here:
 //  * one random draw per statement — `f(rng.below(3), rng.below(5))` is read right-to-left by GCC and
@@ -6,14 +6,14 @@
 //  * integers only, no floats, no clocks, no globals that survive a game;
 //  * `-1` as an input means "the same input as the last tick", every bit of it.
 
-#include "tetris.h"
+#include "stackfall.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
 
 using nlohmann::json;
 
-namespace tetris {
+namespace stackfall {
 
 namespace {
 
@@ -332,7 +332,7 @@ json Game::summary() const {
 
 gk::Spec spec() {
     gk::Spec s;
-    s.id = "tetris";
+    s.id = "stackfall";
     s.rulesVersion = kRulesVersion;
     s.make = [](const std::string& seedHex, const json& params, gk::Limits& lim, std::string& why)
         -> std::unique_ptr<gk::Game> {

@@ -1,5 +1,5 @@
 {
-  description = "Tetris: pure-QML Basecamp view over the tetris_core module";
+  description = "Stackfall: pure-QML Basecamp view over the stackfall_core module";
 
   inputs = {
     logos-module-builder.url = "github:logos-co/logos-module-builder/0.3.1";
@@ -9,8 +9,8 @@
     # RE-POINT AT vpavlin/gamekit@<merge commit> once the PR lands — a release must not pin a fork.
       # It names the COMMIT BEFORE the one that carries this line, because a flake cannot pin its own
       # commit: the pin lags by one, and that is only safe while the core does not change in between.
-    tetris_core.url = "github:jimmy-claw/gamekit/8c78ae495e14b3c8cfd7d1a75313073b73f8456a?dir=games/tetris/core";
-    tetris_core.inputs.logos-module-builder.follows = "logos-module-builder";
+    stackfall_core.url = "github:jimmy-claw/gamekit/8c78ae495e14b3c8cfd7d1a75313073b73f8456a?dir=games/stackfall/core";
+    stackfall_core.inputs.logos-module-builder.follows = "logos-module-builder";
   };
 
   outputs = inputs@{ logos-module-builder, ... }:

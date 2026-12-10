@@ -1,4 +1,4 @@
-# Tetris
+# Stackfall
 
 A game on gamekit, the Logos game SDK. Clear lines, prove every chunk of work, claim an RLN membership
 for a win; every score on the leaderboard is replayed and checked.
@@ -33,8 +33,8 @@ at 30 — ranks by how fast it got there.
 ## Build and test
 
 ```
-sdk/check-game.sh games/tetris        # tests, SDK copies, wasm verifier, native == wasm
-games/tetris/core/test/run.sh 8 --show # just the rules' tests, a line per game
+sdk/check-game.sh games/stackfall        # tests, SDK copies, wasm verifier, native == wasm
+games/stackfall/core/test/run.sh 8 --show # just the rules' tests, a line per game
 ```
 
 The tests need `nlohmann_json`, `libsodium` and `curl`; `sdk/test/deps.sh` takes them from Nix, and

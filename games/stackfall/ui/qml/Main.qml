@@ -1,4 +1,4 @@
-// Tetris, on gamekit (the Logos game SDK): tetris_core is a gk::Host. This view is thin — it draws the
+// Stackfall, on gamekit (the Logos game SDK): stackfall_core is a gk::Host. This view is thin — it draws the
 // well the core sends and sends one action per frame. The rules, the record, the proof of work, the
 // check and the claim all live in the core, so a win here is provable by anyone (the gifter's WASM
 // verifier replays the record).
@@ -32,12 +32,12 @@ Item {
     readonly property color cOk: tok(pal.success, "#5fbf7f")
     readonly property color cBad: tok(pal.error, "#ef6f6c")
     // The seven pieces, in this order the rules' type 0..6 (I, J, L, O, S, T, Z).
-    readonly property var pieceColours: ["#43d9e8", "#4a7bf7", "#f7a84a", "#f2e14c", "#63d471", "#b06ff2", "#f26d6d"]
+    readonly property var pieceColours: ["#b084d6", "#6a8cd6", "#de7c5a", "#ecc478", "#5ea870", "#d66a8c", "#8fb8c8"]
 
     // ── core bridge (every call is async; never a blocking call in a view)
-    readonly property string coreName: "tetris_core"
+    readonly property string coreName: "stackfall_core"
     readonly property real kTickHz: 30      // the rules' tick rate, for showing a time
-    function _deliver(cb, raw) { if (cb) { try { cb(raw === undefined || raw === null ? "" : raw) } catch (e) { console.warn("tetris view: " + e) } } }
+    function _deliver(cb, raw) { if (cb) { try { cb(raw === undefined || raw === null ? "" : raw) } catch (e) { console.warn("stackfall view: " + e) } } }
     function callVia(method, args, cb) {
         if (typeof logos === "undefined" || logos === null || typeof logos.callModuleAsync !== "function") { Qt.callLater(function () { root._deliver(cb, "") }); return }
         try { logos.callModuleAsync(root.coreName, method, args || [], function (res) { root._deliver(cb, res) }, 30000) }
@@ -131,7 +131,7 @@ Item {
         root.onceQueue = []; root.held = "none"
         callVia("newGame", [root.endless ? "{\"scored\":true}" : "{}"], function (raw) {
             var r = root.parse(raw)
-            if (!r || !r.ok) { root.screen = "start"; root.message = (r && r.error) || "tetris_core did not answer."; return }
+            if (!r || !r.ok) { root.screen = "start"; root.message = (r && r.error) || "stackfall_core did not answer."; return }
             root.info = r
             root.endless = !!r.scored   // the core decides which game this is, as Bubble does
             root.claimable = !!r.claimable
@@ -181,7 +181,7 @@ Item {
             if (n && n.ok) { root.nickname = n.name; nameField.text = n.name }
             callVia("postScore", [gameId], function (raw) {
                 const r = root.parse(raw)
-                root.posted = r && r.ok ? { state: "done", result: r } : { state: "failed", result: { error: r && r.error ? r.error : "tetris_core did not answer" } }
+                root.posted = r && r.ok ? { state: "done", result: r } : { state: "failed", result: { error: r && r.error ? r.error : "stackfall_core did not answer" } }
                 root.pollBoard()
             })
         })
@@ -198,7 +198,7 @@ Item {
     }
     Timer { interval: root.screen === "play" ? 15000 : 5000; repeat: true; triggeredOnStart: true; running: root.activeNow; onTriggered: root.pollBoard() }
 
-    // ── the frame loop: one call in flight at a time (Tetris needs an ordered input, not a rate)
+    // ── the frame loop: one call in flight at a time (Stackfall needs an ordered input, not a rate)
     function pump() {
         if (root.inFlight > 0 || !root.info) return
         const act = root.currentAction()
@@ -302,7 +302,7 @@ Item {
         width: root.width - board.width - 80
         spacing: 14
 
-        Text { text: "Tetris"; color: root.cText; font.pixelSize: 26; font.bold: true }
+        Text { text: "Stackfall"; color: root.cText; font.pixelSize: 26; font.bold: true }
         Text {
             width: parent.width; wrapMode: Text.WordWrap; color: root.cSub; font.pixelSize: 13
             text: "Every five lines is a chunk of work; a chunk counts once your machine has found its proof of work. Thirty lines wins, and the win is claimable because anyone can replay it."
@@ -345,7 +345,7 @@ Item {
                 text: {
                     if (!root.fr) return ""
                     var pr = root.fr.proofs || {}
-                    var rate = pr.hashRate ? (" · " + Math.round(pr.hashRate / 1000) + "k tries/s") : ""
+                    var rate = pr.hashRate ? (" · " + (pr.hashRate >= 1000 ? Math.round(pr.hashRate / 1000) + "k" : Math.round(pr.hashRate)) + " tries/s") : ""
                     return (pr.found !== undefined ? (pr.found + (root.endless ? "" : " / " + pr.need) + " proofs") : "")
                            + (pr.digesting ? " · digesting" : "") + rate
                            + (root.endless ? " · no claim" : "")
@@ -516,7 +516,7 @@ Item {
                 text: root.screen === "won" ? "You made it!"
                       : root.screen === "scored" ? "That was a good run"
                       : root.screen === "over" ? "Game over"
-                      : root.screen === "checking" ? "Checking the game…" : "Tetris"
+                      : root.screen === "checking" ? "Checking the game…" : "Stackfall"
             }
             Text {
                 width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap

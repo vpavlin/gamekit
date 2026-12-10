@@ -6,12 +6,12 @@
 // bumpiness. Weights are hundredths, so no floats — the SDK builds this file to WASM too.
 
 #include "bot.h"
-#include "tetris.h"
+#include "stackfall.h"
 #include <climits>
 #include <cstdint>
 #include <vector>
 
-namespace tetris {
+namespace stackfall {
 
 namespace {
 

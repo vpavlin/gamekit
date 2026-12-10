@@ -1,5 +1,5 @@
 #pragma once
-// Tetris, on gamekit (the Logos game SDK). Deterministic by construction: integers only, seeded
+// Stackfall, on gamekit (the Logos game SDK). Deterministic by construction: integers only, seeded
 // randomness from the game seed (a 7-bag), a fixed 30 Hz tick, and a fixed order of updates. The core
 // runs the rules live; the check (the core's own, the gifter's WASM verifier, the Arcade's) replays a
 // record with the same code, so a claimed win is provable rather than trusted.
@@ -16,9 +16,9 @@
 #include <nlohmann/json.hpp>
 #include "game.h"
 
-namespace tetris {
+namespace stackfall {
 
-constexpr int kRulesVersion = 4;   // 4: a press is the level until the player does something else   // 2: inputs carry a press number (a one-shot acts once per press),
+constexpr int kRulesVersion = 1;   // rules 1: a press is the level until the player does something else,
                                   // the leaderboard is a won game's ticks, summary has ticks/seconds
 constexpr int kCols = 10;
 constexpr int kRows = 20;              // visible rows; row 0 is the top

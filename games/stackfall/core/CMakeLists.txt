@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.14)
-project(TetrisCoreModule LANGUAGES CXX)
+project(StackfallCoreModule LANGUAGES CXX)
 
 if(DEFINED ENV{LOGOS_MODULE_BUILDER_ROOT})
     include($ENV{LOGOS_MODULE_BUILDER_ROOT}/cmake/LogosModule.cmake)
@@ -16,12 +16,12 @@ string(JSON MODULE_NAME GET ${METADATA_JSON} name)
 logos_module(
     NAME ${MODULE_NAME}
     SOURCES
-        src/tetris_core_impl.h
-        src/tetris_core_impl.cpp
-        src/tetris.h
-        src/tetris.cpp
-        src/tetris_host.h
-        src/tetris_host.cpp
+        src/stackfall_core_impl.h
+        src/stackfall_core_impl.cpp
+        src/stackfall.h
+        src/stackfall.cpp
+        src/stackfall_host.h
+        src/stackfall_host.cpp
         gk/game.h
         gk/record.h
         gk/record.cpp

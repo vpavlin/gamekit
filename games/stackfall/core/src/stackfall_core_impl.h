@@ -4,10 +4,10 @@
 #include <cstdint>
 #include "logos_module_context.h"
 
-struct TetrisCorePrivate;
+struct StackfallCorePrivate;
 
 /**
- * TetrisCoreImpl - the game behind the Tetris Basecamp view, on gamekit (the game SDK).
+ * StackfallCoreImpl - the game behind the Stackfall Basecamp view, on gamekit (the game SDK).
  *
  * The view only draws and steers. This module runs the rules on its own loop, records the game,
  * proves every digested chunk with proof of work in background threads, checks a finished game the way the
@@ -16,11 +16,11 @@ struct TetrisCorePrivate;
  * Module glue rules: every public method returns a JSON string, no default arguments, at most
  * 4 arguments, no trailing comments on declarations.
  */
-class TetrisCoreImpl : public LogosModuleContext
+class StackfallCoreImpl : public LogosModuleContext
 {
 public:
-    TetrisCoreImpl();
-    ~TetrisCoreImpl() override;
+    StackfallCoreImpl();
+    ~StackfallCoreImpl() override;
 
     // The current game id, the rules, the proof-of-work settings and the thread count.
     std::string snapshot();
@@ -78,5 +78,5 @@ public:
     std::string claimStatus(const std::string& gameId);
 
 private:
-    TetrisCorePrivate* d;
+    StackfallCorePrivate* d;
 };

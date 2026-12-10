@@ -1,14 +1,14 @@
 {
-  "name": "tetris",
-  "display_name": "Tetris",
+  "name": "stackfall",
+  "display_name": "Stackfall",
   "icon": "icon.png",
-  "version": "0.3.6",
+  "version": "0.1.0",
   "type": "ui_qml",
   "category": "games",
-  "description": "Tetris on gamekit: clear thirty lines, every five lines a chunk of provable work, and claim an RLN membership for a win. Every score on the board is replayed and checked",
+  "description": "Stackfall on gamekit: clear thirty lines, every five lines a chunk of provable work, and claim an RLN membership for a win. Every score on the board is replayed and checked",
   "view": "qml/Main.qml",
   "dependencies": [
-    "tetris_core"
+    "stackfall_core"
   ],
   "nix": {
     "packages": {

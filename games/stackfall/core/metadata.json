@@ -1,13 +1,13 @@
 {
-  "name": "tetris_core",
-  "display_name": "Tetris Core",
+  "name": "stackfall_core",
+  "display_name": "Stackfall Core",
   "icon": "icon.png",
-  "version": "0.3.4",
+  "version": "0.1.0",
   "type": "core",
   "interface": "universal",
   "category": "games",
-  "description": "Tetris on gamekit (the Logos game SDK): clear lines to earn chunks of work and digest each with proof of work, the game loop and record, the check of a finished game, an RLN membership claim for a win (produce_auth / verify_auth), and the leaderboard (scores checked by replay, over Logos Delivery)",
-  "main": "tetris_core_plugin",
+  "description": "Stackfall on gamekit (the Logos game SDK): clear lines to earn chunks of work and digest each with proof of work, the game loop and record, the check of a finished game, an RLN membership claim for a win (produce_auth / verify_auth), and the leaderboard (scores checked by replay, over Logos Delivery)",
+  "main": "stackfall_core_plugin",
   "dependencies": [
     {
       "name": "delivery_module",

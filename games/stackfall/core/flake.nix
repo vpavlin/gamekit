@@ -1,5 +1,5 @@
 {
-  description = "tetris_core: Basecamp core module for Tetris (grow by eating, on gamekit)";
+  description = "stackfall_core: Basecamp core module for Stackfall (falling blocks, on gamekit)";
 
   inputs = {
     # Basecamp 0.3.x: builder 0.3.1 (release tag).

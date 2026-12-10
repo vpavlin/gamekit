@@ -1,12 +1,12 @@
-#include "tetris_host.h"
-#include "tetris.h"
+#include "stackfall_host.h"
+#include "stackfall.h"
 #include <algorithm>
 #include <mutex>
 #include <string>
 
 using nlohmann::json;
 
-namespace tetris {
+namespace stackfall {
 
 namespace {
 
@@ -71,7 +71,7 @@ std::unique_ptr<gk::Host> makeHost(std::function<std::string()> dataDir,
     c.dataDir = std::move(dataDir);
     c.scoreTransport = std::move(transport);
     c.spec = spec();
-    c.envPrefix = "TETRIS";
+    c.envPrefix = "STACKFALL";
     c.defaultParams = Params().toJson();
     // newGame({"scored": true}) is endless: no goal, no chunks, no claim — play until the well fills.
     c.scoreParams = Params::endlessDefaults().toJson();
