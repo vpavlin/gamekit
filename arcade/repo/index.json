@@ -1,7 +1,7 @@
 {
  "schemaVersion": 2,
  "repositoryName": "logos-arcade",
- "generatedAt": "2026-12-10T07:55:28Z",
+ "generatedAt": "2026-12-10T08:27:33Z",
  "packages": [
   {
    "name": "arcade",
@@ -1104,6 +1104,49 @@
    "name": "stackfall",
    "versions": [
     {
+     "releasedAt": "2026-12-10T08:27:33Z",
+     "publisherRef": "stackfall-v0.1.2",
+     "url": "https://github.com/vpavlin/gamekit/releases/download/arcade-repo/stackfall-0.1.2.lgx",
+     "size": 48794,
+     "sha256": "5bbd908ea89c6d03e05ab3627989d8993155950a346623d5d410a7f9ccbbd68c",
+     "rootHash": "86e09d42c7cac2593b1f9bd71455a6dd429996431c8600af8d341af162bf5f13",
+     "manifest": {
+      "author": "",
+      "category": "games",
+      "dependencies": [
+       "stackfall_core"
+      ],
+      "description": "Stackfall on gamekit: clear thirty lines, every five lines a chunk of provable work, and claim an RLN membership for a win. Every score on the board is replayed and checked",
+      "display_name": "Stackfall",
+      "hashes": {
+       "assets": "ea4017608c7d0a06a22dd8387ac40721957ee00188b7e9e7ad145ef837698a16",
+       "root": "86e09d42c7cac2593b1f9bd71455a6dd429996431c8600af8d341af162bf5f13",
+       "variants": "72e141bc0c80dcb6b425243bc99ce4a99009a34e2da6e3065fe0593356023ada",
+       "variants/darwin-arm64": "7e6b9168d6f5620acb89c516a0c529757182d0028b614b90ce2542ef7e1f5bcc",
+       "variants/linux-amd64": "7e6b9168d6f5620acb89c516a0c529757182d0028b614b90ce2542ef7e1f5bcc",
+       "variants/linux-arm64": "7e6b9168d6f5620acb89c516a0c529757182d0028b614b90ce2542ef7e1f5bcc"
+      },
+      "icon": "assets/icon.png",
+      "main": {},
+      "manifestVersion": "0.6.0",
+      "name": "stackfall",
+      "type": "ui_qml",
+      "version": "0.1.2",
+      "view": "qml/Main.qml"
+     },
+     "signature": {
+      "algorithm": "ed25519",
+      "did": "did:jwk:eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IkluNlNYTUNJTUxhTk8wSXZMMEg5dmllZ3B4UDc1cU9tSThYR2p6NXo2ZU0ifQ",
+      "linkedDids": [],
+      "signature": "Jm+Gkk6DEkHjg/r4q7lWd9BMoPhIUIfeOobKxQie+9BT0LQOvTjSxM04lfUkZlb9Iq7HHFNHGw7Leg2P6OQuAQ==",
+      "signer": {
+       "name": "Arcade by vpavlin",
+       "url": "https://vpavlin.xyz"
+      },
+      "version": 1
+     }
+    },
+    {
      "releasedAt": "2026-12-10T07:55:28Z",
      "publisherRef": "stackfall-v0.1.1",
      "url": "https://github.com/vpavlin/gamekit/releases/download/arcade-repo/stackfall-0.1.1.lgx",
@@ -1194,6 +1237,58 @@
   {
    "name": "stackfall_core",
    "versions": [
+    {
+     "releasedAt": "2026-12-10T08:27:33Z",
+     "publisherRef": "stackfall_core-v0.1.1",
+     "url": "https://github.com/vpavlin/gamekit/releases/download/arcade-repo/stackfall_core-0.1.1.lgx",
+     "size": 26647853,
+     "sha256": "58815d64918f2f86fb6a7b8fc21ea4744e6c18e56cef7e7d7b2f66bf1dd7a12c",
+     "rootHash": "9e404113bd525246c093d7cbdb696ca78e9fd7f49e276feaa0a6d6a1863ec039",
+     "manifest": {
+      "author": "",
+      "category": "games",
+      "dependencies": [
+       {
+        "name": "delivery_module",
+        "version": ">=0.4.0"
+       }
+      ],
+      "description": "Stackfall on gamekit (the Logos game SDK): clear lines to earn chunks of work and digest each with proof of work, the game loop and record, the check of a finished game, an RLN membership claim for a win (produce_auth / verify_auth), and the leaderboard (scores checked by replay, over Logos Delivery)",
+      "display_name": "Stackfall Core",
+      "hashes": {
+       "assets": "b45a5ac3a6083b44d0d7fe44af8b2edad91e58e3240e74b19ec6c9aa345d4d58",
+       "root": "9e404113bd525246c093d7cbdb696ca78e9fd7f49e276feaa0a6d6a1863ec039",
+       "variants": "ac57855b094533d9856ce1f74c03647ec58c8ae9ead472fc9f9897fef61fdfbe",
+       "variants/darwin-arm64": "3a223b8008ecf6118b0a1c53b7f88386443e4a97e98c0d0cb705b5452a15d060",
+       "variants/linux-amd64": "0b1391d348c2a534980cd69713963b7b591525f13d9d0dd2eea6cb33f139662a",
+       "variants/linux-arm64": "5fc35b1213104e1ac23157fcea38af315e960403943bcd9717aa99a492b97d8f"
+      },
+      "icon": "assets/icon.png",
+      "main": {
+       "darwin-arm64": "stackfall_core_plugin.dylib",
+       "linux-amd64": "stackfall_core_plugin.so",
+       "linux-arm64": "stackfall_core_plugin.so"
+      },
+      "manifestVersion": "0.6.0",
+      "name": "stackfall_core",
+      "optional_dependencies": [
+       "rln_module"
+      ],
+      "type": "core",
+      "version": "0.1.1"
+     },
+     "signature": {
+      "algorithm": "ed25519",
+      "did": "did:jwk:eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IkluNlNYTUNJTUxhTk8wSXZMMEg5dmllZ3B4UDc1cU9tSThYR2p6NXo2ZU0ifQ",
+      "linkedDids": [],
+      "signature": "XKhF2mUsL5olelVNz1hH08+rI6rVrU5xzdzT9vWNaFo4ltA+vo5hFo5aFzy1Jn+XHkohswl8hPJ1u/t1XNPCDA==",
+      "signer": {
+       "name": "Arcade by vpavlin",
+       "url": "https://vpavlin.xyz"
+      },
+      "version": 1
+     }
+    },
     {
      "releasedAt": "2026-12-10T07:26:48Z",
      "publisherRef": "stackfall_core-v0.1.0",

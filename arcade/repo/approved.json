@@ -378,10 +378,37 @@
  },
  {
   "game": "stackfall",
+  "name": "stackfall",
+  "version": "0.1.2",
+  "sha256": "5bbd908ea89c6d03e05ab3627989d8993155950a346623d5d410a7f9ccbbd68c",
+  "source": "vpavlin/gamekit@e0d9b13d36111f17b272c4878cb088a6fa9ff4de",
+  "from": "logos-stackfall-module.lgx",
+  "approved": "2026-12-10",
+  "dependencies": [
+   "stackfall_core"
+  ]
+ },
+ {
+  "game": "stackfall",
   "name": "stackfall_core",
   "version": "0.1.0",
   "sha256": "cd89d4377e5ddf95206a20c8922c42a1bcf1fdab8619b8bd574a0b0f38066aa8",
   "source": "vpavlin/gamekit@5e9ee81ee0d9d02c57c6699616d4bfafa823643b",
+  "from": "logos-stackfall_core-module.lgx",
+  "approved": "2026-12-10",
+  "dependencies": [
+   {
+    "name": "delivery_module",
+    "version": ">=0.4.0"
+   }
+  ]
+ },
+ {
+  "game": "stackfall",
+  "name": "stackfall_core",
+  "version": "0.1.1",
+  "sha256": "58815d64918f2f86fb6a7b8fc21ea4744e6c18e56cef7e7d7b2f66bf1dd7a12c",
+  "source": "vpavlin/gamekit@e0d9b13d36111f17b272c4878cb088a6fa9ff4de",
   "from": "logos-stackfall_core-module.lgx",
   "approved": "2026-12-10",
   "dependencies": [
