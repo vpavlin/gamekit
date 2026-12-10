@@ -8,7 +8,7 @@
     # existed in that tree, so `nix build` here failed with "flake.nix does not exist".
       # It names the COMMIT BEFORE the one that carries this line, because a flake cannot pin its own
       # commit: the pin lags by one, and that is only safe while the core does not change in between.
-    stackfall_core.url = "github:vpavlin/gamekit/c92a86b07a4c09b591f7e28ddcd3b7938ad5f0f4?dir=games/stackfall/core";
+    stackfall_core.url = "github:vpavlin/gamekit/d341cc386e1ee7d27d9e14e48bd5466b682f13e9?dir=games/stackfall/core";
     stackfall_core.inputs.logos-module-builder.follows = "logos-module-builder";
   };
 
