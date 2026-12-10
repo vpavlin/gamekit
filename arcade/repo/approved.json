@@ -61,6 +61,18 @@
  },
  {
   "game": "arcade",
+  "name": "arcade",
+  "version": "0.1.13",
+  "sha256": "04f6a94ab14a997a65b2718577a0959997268d0661363644ee3bf71a1215c17b",
+  "source": "vpavlin/gamekit@6170fc08c5de1069044212d179b393ed253b70e0",
+  "from": "logos-arcade-module.lgx",
+  "approved": "2026-12-10",
+  "dependencies": [
+   "arcade_core"
+  ]
+ },
+ {
+  "game": "arcade",
   "name": "arcade_core",
   "version": "0.1.2",
   "sha256": "c51014a3472ebeb1bb336b7c436595321ebe44fc994e0ef327656253bc9e2fdc",
@@ -346,6 +358,18 @@
   "version": "0.1.0",
   "sha256": "f4e008691b2ebe951d62ed8a66541626ce321ee6369a0dab4a43ebc76e93a5c0",
   "source": "vpavlin/gamekit@5e9ee81ee0d9d02c57c6699616d4bfafa823643b",
+  "from": "logos-stackfall-module.lgx",
+  "approved": "2026-12-10",
+  "dependencies": [
+   "stackfall_core"
+  ]
+ },
+ {
+  "game": "stackfall",
+  "name": "stackfall",
+  "version": "0.1.1",
+  "sha256": "c3af1fbe6bf4194b60c4a38ceec021084880c8bca0e8a0a00a35494585ceca84",
+  "source": "vpavlin/gamekit@6170fc08c5de1069044212d179b393ed253b70e0",
   "from": "logos-stackfall-module.lgx",
   "approved": "2026-12-10",
   "dependencies": [
