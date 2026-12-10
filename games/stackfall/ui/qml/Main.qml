@@ -101,9 +101,9 @@ Item {
     readonly property bool postable: root.claimable && root.boardStatus.indexOf("error") !== 0
     readonly property string postableWhy: !root.claimable
         ? "Not posted: this game was not seeded from a public beacon (practice), so nobody else can replay it."
-        : (root.boardStatus.indexOf("error") === 0
-           ? "Not posted: no leaderboard here — this Basecamp has no delivery node to carry scores."
-           : "")
+        : (root.boardStatus === "error: no leaderboard here"
+           ? "Not posted: this Basecamp has no Logos Delivery module to carry scores."
+           : (root.boardStatus.indexOf("error") === 0 ? ("Not posted yet: the board isn't connected (" + root.boardStatus.substring(7) + ")") : ""))
     property bool paused: false
     property var scores: ({})
     property string nickname: ""
@@ -117,18 +117,23 @@ Item {
     property var onceQueue: []            // rotcw | rotccw | hard | hold, one per frame, in order
     property int pressSeq: 0          // every one-shot press gets its own number: two quick taps are two
     function pushOnce(a) { if (root.onceQueue.length < 24) root.onceQueue = root.onceQueue.concat([{ act: a, n: ++root.pressSeq }]) }
+    // A tap of ←/→/↓ shorter than a frame's round trip used to be lost: the key was down and up again
+    // before any frame read `held`. The tap is latched and sent once if the key is already up.
+    property string tapped: ""
     function currentAction() {
         if (root.onceQueue.length > 0) { var a = root.onceQueue[0]; root.onceQueue = root.onceQueue.slice(1); return a }
-        return { act: root.held }
+        if (root.held !== "none") { root.tapped = ""; return { act: root.held } }
+        if (root.tapped !== "") { var t = root.tapped; root.tapped = ""; return { act: t } }
+        return { act: "none" }
     }
 
     function startGame(endless) {
         root.endless = !!endless
         root.forceActiveFocus()
-        root.screen = "starting"; root.message = ""; root.fr = null
+        root.screen = "starting"; root.message = ""; root.fr = null; root.info = null
         root.claim = { state: "", result: null }; root.posted = { state: "", result: null }; root.paused = false
         root.checkedWin = false
-        root.onceQueue = []; root.held = "none"
+        root.onceQueue = []; root.held = "none"; root.tapped = ""
         callVia("newGame", [root.endless ? "{\"scored\":true}" : "{}"], function (raw) {
             var r = root.parse(raw)
             if (!r || !r.ok) { root.screen = "start"; root.message = (r && r.error) || "stackfall_core did not answer."; return }
@@ -203,10 +208,13 @@ Item {
         if (root.inFlight > 0 || !root.info) return
         const act = root.currentAction()
         root.inFlight++
-        callVia("frame", [root.info.gameId, JSON.stringify(act)], function (raw) {
+        const gid = root.info.gameId
+        act.g = gid
+        callVia("frame", [gid, JSON.stringify(act)], function (raw) {
             root.inFlight = Math.max(0, root.inFlight - 1)
             const f = root.parse(raw)
             if (!f || !f.ok) return
+            if (!root.info || root.info.gameId !== gid) return    // a reply for a game that is gone
             if (root.fr && f.tick < root.fr.tick) return          // an overtaken reply
             root.fr = f
             board.requestPaint()
@@ -232,10 +240,12 @@ Item {
         if (e.isAutoRepeat) { e.accepted = true; return }        // the core repeats a held key itself
         if (e.key === Qt.Key_Escape) { root.giveUp(); e.accepted = true; return }
         if (e.key === Qt.Key_P) { root.togglePause(); e.accepted = true; return }
+        if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && root.screen !== "play" && root.screen !== "starting"
+                && root.screen !== "checking") { root.startGame(true); e.accepted = true; return }
         if (root.screen !== "play" || root.paused) return
-        if (e.key === Qt.Key_Left || e.key === Qt.Key_A) root.held = "left"
-        else if (e.key === Qt.Key_Right || e.key === Qt.Key_D) root.held = "right"
-        else if (e.key === Qt.Key_Down || e.key === Qt.Key_S) root.held = "soft"
+        if (e.key === Qt.Key_Left || e.key === Qt.Key_A) { root.held = "left"; root.tapped = "left" }
+        else if (e.key === Qt.Key_Right || e.key === Qt.Key_D) { root.held = "right"; root.tapped = "right" }
+        else if (e.key === Qt.Key_Down || e.key === Qt.Key_S) { root.held = "soft"; root.tapped = "soft" }
         else if (e.key === Qt.Key_Space || e.key === Qt.Key_Up) root.pushOnce("rotcw")
         else if (e.key === Qt.Key_X) root.pushOnce("hard")
         else if (e.key === Qt.Key_Z) root.pushOnce("rotccw")
@@ -250,350 +260,318 @@ Item {
 
     Rectangle { anchors.fill: parent; color: root.cBg }
 
-    // ── the well
-    Canvas {
-        id: board
-        anchors.horizontalCenter: root.horizontalCenter
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        anchors.margins: 20
-        width: Math.min((height - 40) * 10 / 20, root.width * 0.5)
-        visible: root.fr !== null
-        renderStrategy: Canvas.Cooperative
-        onPaint: {
-            var ctx = getContext("2d")
-            ctx.reset()
-            const f = root.fr
-            if (!f) return
-            const cols = f.cols, rows = f.rows
-            const cell = Math.min(width / cols, height / rows)
-            const ox = (width - cell * cols) / 2, oy = (height - cell * rows) / 2
-            // the frame
-            ctx.fillStyle = root.cSurface
-            ctx.fillRect(ox - 6, oy - 6, cell * cols + 12, cell * rows + 12)
-            // grid
-            ctx.strokeStyle = root.cLine
-            ctx.lineWidth = 1
-            for (var c = 1; c < cols; c++) { ctx.beginPath(); ctx.moveTo(ox + c * cell, oy); ctx.lineTo(ox + c * cell, oy + rows * cell); ctx.stroke() }
-            for (var r = 1; r < rows; r++) { ctx.beginPath(); ctx.moveTo(ox, oy + r * cell); ctx.lineTo(ox + cols * cell, oy + r * cell); ctx.stroke() }
-            // settled cells: the well is a string of digits, one per cell
-            const well = f.well || ""
-            for (var i = 0; i < well.length; i++) {
-                const v = well.charCodeAt(i) - 48
-                if (v <= 0) continue
-                const cx = i % cols, cy = Math.floor(i / cols)
-                ctx.fillStyle = root.pieceColours[(v - 1) % 7]
-                ctx.fillRect(ox + cx * cell + 1, oy + cy * cell + 1, cell - 2, cell - 2)
+    // ── the playfield: the well on the left, the side panel on its right, the pair centred. The start, end
+    // and pause screens cover the WELL only, so the panel (board, name, buttons) is never hidden or dimmed.
+    readonly property real wellH: Math.max(300, root.height - 48)
+    readonly property real wellW: Math.min(wellH / 2, root.width * 0.45)
+    readonly property real panelW: Math.min(400, Math.max(300, root.width - wellW - 96))
+
+    Item {
+        id: well
+        x: Math.max(16, (root.width - root.wellW - 32 - root.panelW) / 2)
+        y: (root.height - root.wellH) / 2
+        width: root.wellW
+        height: root.wellH
+
+        Canvas {
+            id: board
+            anchors.fill: parent
+            renderStrategy: Canvas.Cooperative
+            onPaint: {
+                var ctx = getContext("2d")
+                ctx.reset()
+                const f = root.fr
+                const cols = f ? f.cols : 10, rows = f ? f.rows : 20
+                const cell = Math.min(width / cols, height / rows)
+                const ox = (width - cell * cols) / 2, oy = (height - cell * rows) / 2
+                ctx.fillStyle = root.cSurface
+                ctx.fillRect(ox, oy, cell * cols, cell * rows)
+                ctx.strokeStyle = root.cLine
+                ctx.lineWidth = 1
+                for (var c = 1; c < cols; c++) { ctx.beginPath(); ctx.moveTo(ox + c * cell, oy); ctx.lineTo(ox + c * cell, oy + rows * cell); ctx.stroke() }
+                for (var r = 1; r < rows; r++) { ctx.beginPath(); ctx.moveTo(ox, oy + r * cell); ctx.lineTo(ox + cols * cell, oy + r * cell); ctx.stroke() }
+                if (!f) return
+                const wellCells = f.well || ""
+                for (var i = 0; i < wellCells.length; i++) {
+                    const v = wellCells.charCodeAt(i) - 48
+                    if (v <= 0) continue
+                    ctx.fillStyle = root.pieceColours[(v - 1) % 7]
+                    ctx.fillRect(ox + (i % cols) * cell + 1, oy + Math.floor(i / cols) * cell + 1, cell - 2, cell - 2)
+                }
+                const piece = (f.piece && f.piece.cells) ? f.piece.cells : []
+                ctx.fillStyle = root.pieceColours[(f.piece ? f.piece.type : 0) % 7]
+                for (var k = 0; k < piece.length; k++)
+                    ctx.fillRect(ox + piece[k][0] * cell + 1, oy + piece[k][1] * cell + 1, cell - 2, cell - 2)
             }
-            // the falling piece
-            const piece = (f.piece && f.piece.cells) ? f.piece.cells : []
-            ctx.fillStyle = root.pieceColours[(f.piece ? f.piece.type : 0) % 7]
-            for (var k = 0; k < piece.length; k++)
-                ctx.fillRect(ox + piece[k][0] * cell + 1, oy + piece[k][1] * cell + 1, cell - 2, cell - 2)
+            Component.onCompleted: requestPaint()
+        }
+
+        // start / checking / end / pause: over the well only
+        Rectangle {
+            anchors.fill: parent
+            radius: 8
+            color: root.screen === "start" || root.screen === "starting" ? Qt.rgba(0.08, 0.08, 0.09, 0.92) : Qt.rgba(0.06, 0.06, 0.07, 0.86)
+            visible: root.screen !== "play" || root.paused
+            MouseArea { anchors.fill: parent; onClicked: root.forceActiveFocus() }   // clicks stay off the well
+
+            Column {
+                anchors.centerIn: parent
+                width: parent.width - 40
+                spacing: 14
+
+                Text {
+                    width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
+                    color: root.cText; font.pixelSize: 26; font.bold: true
+                    text: root.paused && root.screen === "play" ? "Paused"
+                          : root.screen === "won" ? "You made it!"
+                          : root.screen === "scored" ? "Game over"
+                          : root.screen === "over" ? "Game over"
+                          : root.screen === "checking" ? "Checking the game…"
+                          : root.screen === "starting" ? "Starting…" : "Stackfall"
+                }
+                Text {
+                    width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
+                    color: root.cSub; font.pixelSize: 14
+                    text: root.paused && root.screen === "play" ? "P to go on."
+                          : root.screen === "start" || root.screen === "starting"
+                            ? "Clear lines as the pieces fall. ENDLESS goes on until the well fills; the lines you clear go on the board. A CLAIM GAME is thirty lines, every five proven with work; win it to claim a membership."
+                            : (root.fr ? (root.fr.lines + (root.fr.lines === 1 ? " line" : " lines") + " in "
+                                          + Math.floor(root.fr.seconds / 60) + ":" + ("0" + (Math.floor(root.fr.seconds) % 60)).slice(-2)
+                                          + (root.endless ? "" : " · " + root.fr.chunks + " of 6 proofs")) : "")
+                }
+                Text {
+                    width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
+                    color: root.cBad; font.pixelSize: 13
+                    text: root.message; visible: root.message !== "" && root.screen !== "play"
+                }
+
+                // an endless game's score
+                Column {
+                    width: parent.width
+                    spacing: 8
+                    visible: root.screen === "scored"
+                    TextField {
+                        id: nameField
+                        width: parent.width
+                        maximumLength: 24
+                        placeholderText: "Your name (empty = anonymous)"
+                        color: root.cText; font.pixelSize: 13
+                        background: Rectangle { color: root.cSurface; border.color: nameField.activeFocus ? root.cAccent : root.cLine; radius: 6 }
+                        Keys.onReturnPressed: function (e) { e.accepted = true; if (submitButton.enabled) root.publishScore(); root.forceActiveFocus() }
+                        Keys.onEnterPressed: function (e) { e.accepted = true; if (submitButton.enabled) root.publishScore(); root.forceActiveFocus() }
+                        Keys.onEscapePressed: function (e) { e.accepted = true; root.forceActiveFocus() }
+                    }
+                    LogosButton {
+                        id: submitButton
+                        width: parent.width
+                        text: root.posted.state === "posting" ? "Posting…"
+                              : root.posted.state === "done" ? "Posted to the board"
+                              : ("Post " + (root.fr ? root.fr.lines : 0) + " lines as " + (nameField.text.trim() || "anonymous"))
+                        enabled: root.checkedWin && root.postable && root.posted.state !== "posting" && root.posted.state !== "done"
+                        onClicked: { root.publishScore(); root.forceActiveFocus() }
+                    }
+                    Text {
+                        width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
+                        color: root.posted.state === "failed" ? root.cBad : root.cFaint; font.pixelSize: 12
+                        visible: text !== ""
+                        text: root.posted.state === "failed"
+                              ? "Not posted: " + ((root.posted.result && root.posted.result.error) || "the core refused it")
+                              : (root.checkedWin && root.posted.state === "" && !root.postable ? root.postableWhy : "")
+                    }
+                }
+
+                // a claim game's win
+                Text {
+                    width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
+                    color: root.cSub; font.pixelSize: 13
+                    visible: root.screen === "won" && root.claim.state !== ""
+                    text: "Claim: " + root.claim.state
+                }
+                LogosButton {
+                    width: parent.width
+                    text: root.claim.state === "asking" || root.claim.state === "pending" ? "Claiming…" : "Claim RLN membership"
+                    visible: root.screen === "won" && !root.endless && root.claimable && root.claim.state !== "active"
+                    enabled: !(root.claim.state === "asking" || root.claim.state === "pending")
+                    onClicked: root.claimMembership()
+                }
+
+                Column {
+                    width: parent.width
+                    spacing: 8
+                    visible: !root.paused && (root.screen === "start" || root.screen === "scored" || root.screen === "over" || root.screen === "won")
+                    LogosButton { width: parent.width; text: root.screen === "start" ? "Play endless" : "Play endless again"; onClicked: root.startGame(true) }
+                    LogosButton { width: parent.width; text: "Claim game (30 lines)"; onClicked: root.startGame(false) }
+                    Text {
+                        width: parent.width; horizontalAlignment: Text.AlignHCenter; color: root.cFaint; font.pixelSize: 11
+                        text: "Enter plays endless"
+                    }
+                }
+            }
         }
     }
 
     // ── the side panel
-    Column {
-        anchors.left: board.right
-        anchors.leftMargin: 28
-        anchors.top: parent.top
-        anchors.topMargin: 28
-        width: root.width - board.width - 80
-        spacing: 14
+    Flickable {
+        id: side
+        x: well.x + well.width + 32
+        y: well.y
+        width: root.panelW
+        height: well.height
+        contentHeight: panelCol.height
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
 
-        Text { text: "Stackfall"; color: root.cText; font.pixelSize: 26; font.bold: true }
-        Text {
-            width: parent.width; wrapMode: Text.WordWrap; color: root.cSub; font.pixelSize: 13
-            text: "Every five lines is a chunk of work; a chunk counts once your machine has found its proof of work. Thirty lines wins, and the win is claimable because anyone can replay it."
-        }
-
-        Row {
-            spacing: 24
-            Column { Text { text: "LINES"; color: root.cFaint; font.pixelSize: 11 }
-                     Text { text: root.fr ? (root.endless ? ("" + root.fr.lines) : (root.fr.lines + " / " + root.fr.goal)) : "—"; color: root.cText; font.pixelSize: 20; font.bold: true } }
-            Column { Text { text: "LEVEL"; color: root.cFaint; font.pixelSize: 11 }
-                     Text { text: root.fr ? ("" + root.fr.level) : "—"; color: root.cText; font.pixelSize: 20; font.bold: true } }
-            Column { Text { text: "SCORE"; color: root.cFaint; font.pixelSize: 11 }
-                     Text { text: root.fr ? ("" + root.fr.score) : "—"; color: root.cText; font.pixelSize: 20; font.bold: true } }
-            Column { Text { text: "TIME"; color: root.cFaint; font.pixelSize: 11 }
-                     Text { text: root.fr ? (Math.floor(root.fr.seconds / 60) + ":" + ("0" + (Math.floor(root.fr.seconds) % 60)).slice(-2)) : "—"
-                            color: root.cText; font.pixelSize: 20; font.bold: true } }
-            Column { Text { text: "GOAL"; color: root.cFaint; font.pixelSize: 11 }
-                     Text { text: root.endless ? "endless" : (root.fr ? ("" + root.fr.goal + " lines") : "—")
-                            color: root.endless ? root.cAccent : root.cText; font.pixelSize: 20; font.bold: root.endless ? false : true } }
-        }
-
-        // proofs: digested chunks of the goal, and the ones still being searched for
         Column {
-            spacing: 4
-            Text { text: root.endless ? "NO CLAIM IN ENDLESS — play as long as you like" : "PROOF OF WORK"; color: root.cFaint; font.pixelSize: 11 }
-            visible: true
-            Row {
-                spacing: 6
-                Repeater {
-                    model: root.fr && !root.endless ? root.fr.chunks + root.fr.pending : 0
-                    Rectangle {
-                        width: 22; height: 22; radius: 4
-                        color: index < (root.fr ? root.fr.chunks : 0) ? root.cOk : root.cRaised
-                        border.color: root.cLine
-                    }
-                }
-            }
-            Text {
-                color: root.cSub; font.pixelSize: 12
-                text: {
-                    if (!root.fr) return ""
-                    var pr = root.fr.proofs || {}
-                    var rate = pr.hashRate ? (" · " + (pr.hashRate >= 1000 ? Math.round(pr.hashRate / 1000) + "k" : Math.round(pr.hashRate)) + " tries/s") : ""
-                    return (pr.found !== undefined ? (pr.found + (root.endless ? "" : " / " + pr.need) + " proofs") : "")
-                           + (pr.digesting ? " · digesting" : "") + rate
-                           + (root.endless ? " · no claim" : "")
-                }
-            }
-        }
+            id: panelCol
+            width: parent.width
+            spacing: 16
 
-        // HOLD and NEXT. Two defects were here and Václav saw both: the boxes drew a fixed 2x2
-        // placeholder instead of the piece, and their Canvas painted once — at creation, before any frame
-        // existed — so they stayed empty grey squares for the whole game. The shapes now come from the
-        // rules (holdCells / nextCells) and every canvas is repainted when a frame arrives.
-        Row {
-            spacing: 22
-            Column {
-                spacing: 4
-                Text { text: "HOLD" + (root.fr && !root.fr.canHold ? " (used)" : ""); color: root.cFaint; font.pixelSize: 11 }
-                Rectangle {
-                    width: 68; height: 68; color: root.cSurface; radius: 6; border.color: root.cLine
-                    Canvas {
-                        id: holdCanvas
-                        anchors.fill: parent
-                        onPaint: {
-                            var ctx = getContext("2d"); ctx.reset()
-                            root.drawShape(ctx, root.fr ? root.fr.holdCells : null,
-                                           root.fr && root.fr.hold >= 0 ? root.fr.hold : -1, width, height)
+            Text { text: "Stackfall"; color: root.cText; font.pixelSize: 26; font.bold: true }
+
+            Row {
+                spacing: 22
+                Column { Text { text: "LINES"; color: root.cFaint; font.pixelSize: 11 }
+                         Text { text: root.fr ? (root.endless ? ("" + root.fr.lines) : (root.fr.lines + " / " + root.fr.goal)) : "—"; color: root.cText; font.pixelSize: 20; font.bold: true } }
+                Column { Text { text: "LEVEL"; color: root.cFaint; font.pixelSize: 11 }
+                         Text { text: root.fr ? ("" + root.fr.level) : "—"; color: root.cText; font.pixelSize: 20; font.bold: true } }
+                Column { Text { text: "TIME"; color: root.cFaint; font.pixelSize: 11 }
+                         Text { text: root.fr ? (Math.floor(root.fr.seconds / 60) + ":" + ("0" + (Math.floor(root.fr.seconds) % 60)).slice(-2)) : "—"
+                                color: root.cText; font.pixelSize: 20; font.bold: true } }
+                Column { Text { text: "MODE"; color: root.cFaint; font.pixelSize: 11 }
+                         Text { text: root.info === null ? "—" : (root.endless ? "endless" : "claim")
+                                color: root.endless ? root.cAccent : root.cText; font.pixelSize: 20; font.bold: true } }
+            }
+
+            Row {
+                spacing: 22
+                Column {
+                    spacing: 4
+                    Text { text: "HOLD" + (root.fr && !root.fr.canHold ? " (used)" : ""); color: root.cFaint; font.pixelSize: 11 }
+                    Rectangle {
+                        width: 64; height: 64; color: root.cSurface; radius: 6; border.color: root.cLine
+                        Canvas {
+                            id: holdCanvas
+                            anchors.fill: parent
+                            onPaint: {
+                                var ctx = getContext("2d"); ctx.reset()
+                                root.drawShape(ctx, root.fr ? root.fr.holdCells : null,
+                                               root.fr && root.fr.hold >= 0 ? root.fr.hold : -1, width, height)
+                            }
                         }
                     }
                 }
-            }
-            Column {
-                spacing: 4
-                Text { text: "NEXT"; color: root.cFaint; font.pixelSize: 11 }
-                Row {
-                    id: nextRow
-                    spacing: 8
-                    Repeater {
-                        model: 3
-                        Rectangle {
-                            width: 56; height: 56; color: root.cSurface; radius: 6; border.color: root.cLine
-                            Canvas {
-                                anchors.fill: parent
-                                onPaint: {
-                                    var ctx = getContext("2d"); ctx.reset()
-                                    var cells = (root.fr && root.fr.nextCells && index < root.fr.nextCells.length)
-                                                ? root.fr.nextCells[index] : null
-                                    var type = (root.fr && root.fr.next && index < root.fr.next.length) ? root.fr.next[index] : -1
-                                    root.drawShape(ctx, cells, type, width, height)
+                Column {
+                    spacing: 4
+                    Text { text: "NEXT"; color: root.cFaint; font.pixelSize: 11 }
+                    Row {
+                        id: nextRow
+                        spacing: 8
+                        Repeater {
+                            model: 3
+                            Rectangle {
+                                width: 52; height: 52; color: root.cSurface; radius: 6; border.color: root.cLine
+                                Canvas {
+                                    anchors.fill: parent
+                                    onPaint: {
+                                        var ctx = getContext("2d"); ctx.reset()
+                                        var cells = (root.fr && root.fr.nextCells && index < root.fr.nextCells.length)
+                                                    ? root.fr.nextCells[index] : null
+                                        var type = (root.fr && root.fr.next && index < root.fr.next.length) ? root.fr.next[index] : -1
+                                        root.drawShape(ctx, cells, type, width, height)
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
-        }
 
-        // Where the seed came from: a round anyone can look up, or a practice game nobody can check.
-        Text {
-            width: parent.width; wrapMode: Text.WordWrap; color: root.claimable ? root.cFaint : root.cBad
-            font.pixelSize: 11
-            text: root.info === null ? ""
-                  : (root.claimable
-                     ? ("Seeded from public randomness" + (root.info.beacon && root.info.beacon.id
-                        ? " (round " + root.info.beacon.id + ")" : "") + " — anyone can replay this game.")
-                     : ("Practice game: not claimable and not postable. " + (root.info.practice || "")))
-        }
-
-        Text {
-            width: parent.width; wrapMode: Text.WordWrap; color: root.cFaint; font.pixelSize: 12
-            text: "←/→ move · SPACE or ↑ rotate · Z rotate back · X hard drop · ↓ soft · C hold · P pause · Esc stop"
-        }
-
-        // Pause and Stop, visible: the keys existed and nothing said so.
-        Row {
-            spacing: 8
-            Button {
-                text: root.paused ? "Resume" : "Pause"
-                enabled: root.screen === "play"
-                onClicked: root.togglePause()
-            }
-            Button {
-                text: "Stop"
-                enabled: root.screen === "play"
-                onClicked: root.giveUp()
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                color: root.cFaint; font.pixelSize: 12
-                text: root.screen === "play" ? (root.paused ? "paused" : "running") : "not running"
-            }
-        }
-
-        Text {
-            width: parent.width; wrapMode: Text.WordWrap; color: root.cBad; font.pixelSize: 13
-            text: root.message; visible: root.message !== ""
-        }
-
-        // The leaderboard: always on screen, empty state included — Václav played a whole game and saw no
-        // board and no way to submit, because both were hidden behind a reply that had not arrived.
-        Column {
-            spacing: 3
-            Text {
-                text: "HIGH SCORES — endless lines (ties to the faster game)"
-                color: root.cFaint; font.pixelSize: 11
-            }
-            Text {
-                visible: root.boardStatus.indexOf("error") === 0
-                color: root.cBad; font.pixelSize: 11; wrapMode: Text.WordWrap; width: parent.width
-                text: "No board here: this Basecamp has no delivery node, so scores cannot travel. Enable Logos Delivery and reopen the view."
-            }
-            Text {
-                visible: !(root.scores && root.scores.entries && root.scores.entries.length > 0)
-                color: root.cSub; font.pixelSize: 12
-                text: root.checkedWin ? "No score posted yet." : "No scores yet — a finished, checked game can be posted."
-            }
-            Repeater {
-                model: (root.scores && root.scores.entries) ? root.scores.entries.slice(0, 5) : 0
+            // proof of work (claim game) — endless digests too, so a posted score costs work to fake
+            Column {
+                spacing: 6
+                width: parent.width
+                visible: root.fr !== null
+                Text { text: root.endless ? "PROOF OF WORK (backs your score)" : "PROOF OF WORK (6 needed to claim)"; color: root.cFaint; font.pixelSize: 11 }
+                Row {
+                    spacing: 6
+                    visible: !root.endless
+                    Repeater {
+                        model: 6
+                        Rectangle {
+                            width: 20; height: 20; radius: 4
+                            color: root.fr && index < root.fr.chunks ? root.cOk
+                                 : (root.fr && index < root.fr.chunks + root.fr.pending ? root.cRaised : "transparent")
+                            border.color: root.cLine
+                        }
+                    }
+                }
                 Text {
-                    color: modelData.mine ? root.cAccent : root.cSub; font.pixelSize: 12
-                    text: modelData.rank + ". " + modelData.name + "  "
-                          + (modelData.unit === "ticks" ? (Math.round(modelData.score / kTickHz) + " s") : modelData.score)
+                    color: root.cSub; font.pixelSize: 12
+                    text: {
+                        if (!root.fr) return ""
+                        var pr = root.fr.proofs || {}
+                        var rate = pr.hashRate ? (" · " + (pr.hashRate >= 1000 ? Math.round(pr.hashRate / 1000) + "k" : Math.round(pr.hashRate)) + " tries/s") : ""
+                        return (pr.found !== undefined ? (pr.found + " found") : "") + (pr.digesting ? " · working" : "") + rate
+                    }
                 }
             }
-            // The name a posted score carries. publishScore() reads it; without this field Submit threw a
-            // ReferenceError and stayed on "Posting…" (0.1.0).
-            TextField {
-                id: nameField
-                width: 220
-                maximumLength: 24
-                placeholderText: "your name (anonymous if empty)"
-                color: root.cText; font.pixelSize: 12
-                background: Rectangle { color: root.cSurface; border.color: nameField.activeFocus ? root.cSub : root.cLine; radius: 4 }
-                Keys.onReturnPressed: function (e) { e.accepted = true; root.forceActiveFocus() }
-                Keys.onEnterPressed: function (e) { e.accepted = true; root.forceActiveFocus() }
-                Keys.onEscapePressed: function (e) { e.accepted = true; root.forceActiveFocus() }
-            }
-            Text {
-                color: root.cFaint; font.pixelSize: 11; wrapMode: Text.WordWrap; width: parent.width
-                visible: !root.endless && (root.screen === "won" || root.screen === "over")
-                text: "Only endless games go on the board: a claim game is for the membership. Press Endless to play for a score."
-            }
-            Button {
-                text: root.posted.state === "posting" ? "Posting…"
-                      : root.posted.state === "done" ? "Posted" : "Submit score"
-                enabled: root.endless && root.checkedWin && root.posted.state !== "posting" && root.posted.state !== "done"
-                onClicked: { root.publishScore(); root.forceActiveFocus() }
-            }
-            Text {
-                color: root.cBad; font.pixelSize: 11; wrapMode: Text.WordWrap; width: parent.width
-                visible: root.posted.state === "failed"
-                text: "Not posted: " + ((root.posted.result && root.posted.result.error) || "the core refused it")
-            }
-            Text {
-                color: root.cFaint; font.pixelSize: 11; wrapMode: Text.WordWrap; width: parent.width
-                visible: root.checkedWin && root.posted.state === "" && !root.postable
-                text: root.postableWhy
-            }
-        }
 
-        Row {
-            spacing: 8
-            Button {
-                text: root.screen === "play" ? "Restart" : "Claim game"
-                onClicked: root.startGame(false)
-                visible: root.screen !== "starting"
-            }
-            Button {
-                text: "Endless"
-                onClicked: root.startGame(true)
-                visible: root.screen !== "starting"
-            }
-        }
-    }
-
-    // ── the start / end screens
-    Rectangle {
-        anchors.fill: parent
-        color: root.screen === "start" || root.screen === "starting" ? root.cBg : "#a0101014"
-        visible: root.screen !== "play"
-        Column {
-            anchors.centerIn: parent
-            spacing: 14
-            width: Math.min(parent.width - 80, 520)
-            Text {
-                width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
-                color: root.cText; font.pixelSize: 30; font.bold: true
-                text: root.screen === "won" ? "You made it!"
-                      : root.screen === "scored" ? "That was a good run"
-                      : root.screen === "over" ? "Game over"
-                      : root.screen === "checking" ? "Checking the game…" : "Stackfall"
-            }
-            Text {
-                width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
-                color: root.cSub; font.pixelSize: 14
-                text: root.screen === "start" || root.screen === "starting"
-                      ? "Two ways to play. A CLAIM GAME is thirty lines, five to a chunk, every chunk proven — win it and you can claim a membership. ENDLESS has no goal and needs no membership: play until the well fills, and the lines you cleared go on the board (the faster game wins a tie)."
-                      : (root.fr ? (root.fr.lines + " lines in " + Math.round(root.fr.seconds) + " s"
-                                    + (root.endless ? " (endless)" : " · " + root.fr.chunks + " chunks digested")) : "")
-            }
-            Text {
-                width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
-                color: root.cOk; font.pixelSize: 13
-                visible: root.screen === "won" && !root.endless && root.claimable && root.claim.state === ""
-                text: "This win is claimable: the claim is signed for the allocator and checked against the record."
-            }
-            Text {
-                width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
-                color: root.cSub; font.pixelSize: 13
-                visible: root.screen === "won" && root.claim.state !== ""
-                text: "Claim: " + root.claim.state
-            }
-            Button {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: root.claim.state === "asking" || root.claim.state === "pending" ? "Claiming…" : "Claim membership"
-                visible: root.screen === "won" && !root.endless && root.claimable && root.claim.state !== "active"
-                enabled: !(root.claim.state === "asking" || root.claim.state === "pending")
-                onClicked: root.claimMembership()
-            }
-            // An endless score is posted from here too, under the name in the side panel's field.
-            Button {
-                anchors.horizontalCenter: parent.horizontalCenter
-                visible: root.screen === "scored"
-                text: root.posted.state === "posting" ? "Posting…"
-                      : root.posted.state === "done" ? "Posted" : ("Submit score as " + (nameField.text.trim() || "anonymous"))
-                enabled: root.checkedWin && root.posted.state !== "posting" && root.posted.state !== "done"
-                onClicked: { root.publishScore(); root.forceActiveFocus() }
-            }
-            Text {
-                width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
-                color: root.cBad; font.pixelSize: 13
-                visible: root.screen === "scored" && root.posted.state === "failed"
-                text: "Not posted: " + ((root.posted.result && root.posted.result.error) || "the core refused it")
-            }
             Row {
-                anchors.horizontalCenter: parent.horizontalCenter
                 spacing: 8
-                Button { text: "Claim game"; visible: root.screen !== "starting"; onClicked: root.startGame(false) }
-                Button { text: "Endless"; visible: root.screen !== "starting"; onClicked: root.startGame(true) }
+                visible: root.screen === "play"
+                LogosButton { text: root.paused ? "Resume" : "Pause"; onClicked: { root.togglePause(); root.forceActiveFocus() } }
+                LogosButton { text: root.endless ? "End game" : "Give up"; onClicked: { root.giveUp(); root.forceActiveFocus() } }
+            }
+
+            Text {
+                width: parent.width; wrapMode: Text.WordWrap; color: root.cFaint; font.pixelSize: 12
+                text: "←/→ move · ↑ or Space rotate · Z rotate back · ↓ soft drop · X hard drop · C hold · P pause · Esc end"
+            }
+
+            // the board
+            Column {
+                width: parent.width
+                spacing: 4
+                Text { text: "HIGH SCORES · endless, most lines"; color: root.cFaint; font.pixelSize: 11 }
+                Text {
+                    width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 11
+                    color: root.boardStatus.indexOf("error") === 0 ? root.cBad : root.cFaint
+                    text: root.boardStatus === "" ? "connecting to the board…"
+                          : root.boardStatus === "online" ? "online"
+                          : root.boardStatus === "error: no leaderboard here" ? "No board: this Basecamp has no Logos Delivery module."
+                          : root.boardStatus.indexOf("error: ") === 0 ? ("Board: " + root.boardStatus.substring(7) + " (retrying)")
+                          : root.boardStatus
+                }
+                Text {
+                    visible: !(root.scores && root.scores.entries && root.scores.entries.length > 0)
+                    color: root.cSub; font.pixelSize: 12
+                    text: "No scores yet."
+                }
+                Repeater {
+                    model: (root.scores && root.scores.entries) ? root.scores.entries.slice(0, 10) : 0
+                    Row {
+                        spacing: 8
+                        Text { width: 24; text: modelData.rank + "."; color: root.cFaint; font.pixelSize: 13 }
+                        Text { width: 170; elide: Text.ElideRight; text: modelData.name; color: modelData.mine ? root.cAccent : root.cText; font.pixelSize: 13 }
+                        Text { text: modelData.score + " lines"; color: modelData.mine ? root.cAccent : root.cSub; font.pixelSize: 13 }
+                    }
+                }
+            }
+
+            // where the seed came from
+            Text {
+                width: parent.width; wrapMode: Text.WordWrap; color: root.claimable ? root.cFaint : root.cBad
+                font.pixelSize: 11
+                visible: root.info !== null
+                text: root.info === null ? ""
+                      : (root.claimable
+                         ? ("Seeded from public randomness" + (root.info.beacon && root.info.beacon.id
+                            ? " (round " + root.info.beacon.id + ")" : "") + ": anyone can replay this game.")
+                         : ("Practice game: not claimable and not postable. " + (root.info.practice || "")))
             }
         }
     }
 
-    Rectangle {
-        anchors.centerIn: parent
-        width: 260; height: 90; radius: 10
-        color: root.cRaised; border.color: root.cLine
-        visible: root.paused && root.screen === "play"
-        Text { anchors.centerIn: parent; text: "Paused — P to go on"; color: root.cText; font.pixelSize: 15 }
-    }
-
+    onFrChanged: board.requestPaint()
     Component.onCompleted: root.forceActiveFocus()
 }

@@ -103482,18 +103482,18 @@
       },
       "locked": {
         "dir": "games/stackfall/core",
-        "lastModified": 1796886421,
-        "narHash": "sha256-jywera+Cb+1Fe9ro6vLj3tbXyvJGipCN7D1aw0a24go=",
+        "lastModified": 1796890477,
+        "narHash": "sha256-Zhib3hQyoAKln/RRaaMg4TRmV4uddpdTZ8qMKVI7tUs=",
         "owner": "vpavlin",
         "repo": "gamekit",
-        "rev": "c92a86b07a4c09b591f7e28ddcd3b7938ad5f0f4",
+        "rev": "d341cc386e1ee7d27d9e14e48bd5466b682f13e9",
         "type": "github"
       },
       "original": {
         "dir": "games/stackfall/core",
         "owner": "vpavlin",
         "repo": "gamekit",
-        "rev": "c92a86b07a4c09b591f7e28ddcd3b7938ad5f0f4",
+        "rev": "d341cc386e1ee7d27d9e14e48bd5466b682f13e9",
         "type": "github"
       }
     },
