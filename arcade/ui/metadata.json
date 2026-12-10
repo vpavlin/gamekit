@@ -2,7 +2,7 @@
   "name": "arcade",
   "display_name": "Logos Arcade",
   "icon": "icon.png",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "type": "ui_qml",
   "category": "games",
   "description": "One place for games on Logos: a directory of gamekit games with their high scores (each score checked by the game's own rules), and Play: Basecamp opens the game, or offers to install it",
