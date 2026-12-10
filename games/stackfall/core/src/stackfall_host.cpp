@@ -59,6 +59,7 @@ struct View {
     int64_t seenTick = -1;    // the tick count of the last picture
     int64_t press = 0;        // the press number the rules see
     int64_t lastPress = -1;   // the view's own numbering, when it numbers its presses
+    std::string game;         // the game these presses belong to (the view sends "g")
 };
 
 }  // namespace
@@ -85,6 +86,13 @@ std::unique_ptr<gk::Host> makeHost(std::function<std::string()> dataDir,
         // tick are then two presses, which a level cannot express.
         const int64_t pressN = (in.contains("n") && in["n"].is_number_integer()) ? in["n"].get<int64_t>() : -1;
         std::lock_guard<std::mutex> l(v->m);
+        // A new game starts with no press pending. Without this the last press of the previous game (the
+        // give-up that ended it) stayed the level and ended the next endless game on its first tick.
+        if (in.contains("g") && in["g"].is_string() && in["g"].get<std::string>() != v->game) {
+            v->game = in["g"].get<std::string>();
+            v->pending = kNone;
+            v->lastPress = -1;
+        }
         if (pressN >= 0 && pressN != v->lastPress) {
             v->lastPress = pressN;
             v->press = pressN;
@@ -112,6 +120,7 @@ std::unique_ptr<gk::Host> makeHost(std::function<std::string()> dataDir,
         {
             std::lock_guard<std::mutex> l(v->m);
             v->seenTick = g.tick();             // the edge above is measured against this
+            if (g.over()) v->pending = kNone;   // nothing carries over into the next game
         }
         std::string well;
         well.reserve((size_t)(kCols * kRows));
