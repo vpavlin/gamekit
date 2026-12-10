@@ -468,11 +468,29 @@ Item {
                           + (modelData.unit === "ticks" ? (Math.round(modelData.score / kTickHz) + " s") : modelData.score)
                 }
             }
+            // The name a posted score carries. publishScore() reads it; without this field Submit threw a
+            // ReferenceError and stayed on "Posting…" (0.1.0).
+            TextField {
+                id: nameField
+                width: 220
+                maximumLength: 24
+                placeholderText: "your name (anonymous if empty)"
+                color: root.cText; font.pixelSize: 12
+                background: Rectangle { color: root.cSurface; border.color: nameField.activeFocus ? root.cSub : root.cLine; radius: 4 }
+                Keys.onReturnPressed: function (e) { e.accepted = true; root.forceActiveFocus() }
+                Keys.onEnterPressed: function (e) { e.accepted = true; root.forceActiveFocus() }
+                Keys.onEscapePressed: function (e) { e.accepted = true; root.forceActiveFocus() }
+            }
+            Text {
+                color: root.cFaint; font.pixelSize: 11; wrapMode: Text.WordWrap; width: parent.width
+                visible: !root.endless && (root.screen === "won" || root.screen === "over")
+                text: "Only endless games go on the board: a claim game is for the membership. Press Endless to play for a score."
+            }
             Button {
                 text: root.posted.state === "posting" ? "Posting…"
                       : root.posted.state === "done" ? "Posted" : "Submit score"
-                enabled: root.checkedWin && root.posted.state !== "posting" && root.posted.state !== "done"
-                onClicked: root.publishScore()
+                enabled: root.endless && root.checkedWin && root.posted.state !== "posting" && root.posted.state !== "done"
+                onClicked: { root.publishScore(); root.forceActiveFocus() }
             }
             Text {
                 color: root.cBad; font.pixelSize: 11; wrapMode: Text.WordWrap; width: parent.width
@@ -544,6 +562,21 @@ Item {
                 visible: root.screen === "won" && !root.endless && root.claimable && root.claim.state !== "active"
                 enabled: !(root.claim.state === "asking" || root.claim.state === "pending")
                 onClicked: root.claimMembership()
+            }
+            // An endless score is posted from here too, under the name in the side panel's field.
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: root.screen === "scored"
+                text: root.posted.state === "posting" ? "Posting…"
+                      : root.posted.state === "done" ? "Posted" : ("Submit score as " + (nameField.text.trim() || "anonymous"))
+                enabled: root.checkedWin && root.posted.state !== "posting" && root.posted.state !== "done"
+                onClicked: { root.publishScore(); root.forceActiveFocus() }
+            }
+            Text {
+                width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
+                color: root.cBad; font.pixelSize: 13
+                visible: root.screen === "scored" && root.posted.state === "failed"
+                text: "Not posted: " + ((root.posted.result && root.posted.result.error) || "the core refused it")
             }
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
