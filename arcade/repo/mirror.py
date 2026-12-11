@@ -3,12 +3,12 @@
 
   mirror.py add GAME --source REPO@COMMIT FILE_OR_URL...   check packages, pin them in approved.json
   mirror.py remove NAME [VERSION]                          take a package (or one version) out
-  mirror.py publish                                        upload what's missing, write index.json
+  mirror.py publish                                        upload what's missing, write index.json + the apps' icons
   mirror.py verify                                         download everything the index serves, check it
 
 approved.json is the list a person approved: every package by sha256, with the source commit that
 was reviewed. Packages are copied to our own GitHub release, so they can't change after approval.
-Commit and push approved.json + index.json after `publish`: Basecamp reads index.json from main.
+Commit and push approved.json + index.json + the icons (<sha256>.png) after `publish`: Basecamp reads index.json from main.
 
 Refused, because Basecamp takes the highest version of a name from any repository a person has:
 a package that isn't its game's own app or core (as ../index/games.json names them), a name the
@@ -132,6 +132,21 @@ def remove(a):
 def gh(*args): return subprocess.run(["gh", *args, "-R", REPO], capture_output=True, text=True)
 
 
+def icon(data, m):
+    """The app's icon for its index entry ({path, sha256, size}, the file next to index.json), or {}.
+    Basecamp 0.4 draws an app's icon only from the index entry; the one inside the package isn't read."""
+    want = str(m.get("icon") or "").lstrip("./")
+    if not want: return {}
+    with tarfile.open(fileobj=__import__("io").BytesIO(data)) as t:
+        names = [n for n in t.getnames() if n.lstrip("./") == want] or sorted(n for n in t.getnames() if n.startswith("variants/") and n.split("/", 2)[-1] == want)
+        if not names: return {}
+        png = t.extractfile(names[0]).read()
+    if not png.startswith(b"\x89PNG") or len(png) > 1 << 20: return {}
+    h = sha(png); path = os.path.join(HERE, h + ".png")
+    if not os.path.exists(path): open(path, "wb").write(png)
+    return {"icon": {"path": h + ".png", "sha256": h, "size": len(png)}}
+
+
 def publish(_):
     approved, official = load(APPROVED, []), official_names()
     check_dependencies(approved, official)
@@ -158,10 +173,10 @@ def publish(_):
             print("uploaded", asset(e))
         was = before.get((e["name"], e["version"]), {})
         packages.setdefault(e["name"], []).append({"releasedAt": was.get("releasedAt", now), "publisherRef": f"{e['name']}-v{e['version']}", "url": ASSETS + asset(e),
-                                                   "size": len(data), "sha256": e["sha256"], "rootHash": m["hashes"]["root"], "manifest": m, **signature(data)})
+                                                   "size": len(data), "sha256": e["sha256"], "rootHash": m["hashes"]["root"], "manifest": m, **signature(data), **icon(data, m)})
     save(INDEX, {"schemaVersion": 2, "repositoryName": "logos-arcade", "generatedAt": now,
                  "packages": [{"name": n, "versions": sorted(vs, key=lambda x: [int(i) for i in x["manifest"]["version"].split(".")], reverse=True)} for n, vs in sorted(packages.items())]})
-    print(f"index.json: {len(packages)} packages. Commit and push approved.json + index.json, then: mirror.py verify")
+    print(f"index.json: {len(packages)} packages. Commit and push approved.json + index.json + *.png, then: mirror.py verify")
 
 
 def verify(_):
@@ -173,6 +188,9 @@ def verify(_):
             data = read(v["url"]); got = sha(data)
             served[(p["name"], v["manifest"]["version"])] = got
             if signature(data).get("signature") != v.get("signature"): die(f"{p['name']} {v['manifest']['version']}: the index's signature isn't the package's")
+            if v.get("icon"):
+                ic = read(repo["indexUrl"].rsplit("/", 1)[0] + "/" + v["icon"]["path"])
+                if sha(ic) != v["icon"]["sha256"]: die(f"{p['name']} {v['manifest']['version']}: the icon served isn't the one the index names")
             print("ok " if got == v["sha256"] else "BAD", p["name"], v["manifest"]["version"])
     if served != approved: die("what's served isn't what's approved (pushed? raw.githubusercontent.com caches for 5 minutes)")
     print(f"{len(served)} packages served, all as approved")
