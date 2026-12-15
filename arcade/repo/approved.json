@@ -137,6 +137,21 @@
   ]
  },
  {
+  "game": "arcade",
+  "name": "arcade_core",
+  "version": "0.1.13",
+  "sha256": "6f245bb6a8cc050f2daecb33f0b58e14b7bbb35eda94a075af8ee857e8f4e022",
+  "source": "github.com/vpavlin/gamekit@e17de12a3e95f57bb8f972fcc4119358da5e7d8b",
+  "from": "arcade_core.lgx",
+  "approved": "2026-12-15",
+  "dependencies": [
+   {
+    "name": "delivery_module",
+    "version": ">=0.4.0"
+   }
+  ]
+ },
+ {
   "game": "bubble",
   "name": "bubble",
   "version": "0.5.1",
@@ -193,6 +208,21 @@
   "source": "github:vpavlin/gamekit@48e951d9546aec0983eb3fac556805100cbe5769",
   "from": "logos-bubble_core-module-lib.lgx",
   "approved": "2026-12-02",
+  "dependencies": [
+   {
+    "name": "delivery_module",
+    "version": ">=0.4.0"
+   }
+  ]
+ },
+ {
+  "game": "bubble",
+  "name": "bubble_core",
+  "version": "0.5.5",
+  "sha256": "f9e4133e7a066d92b9e6786d5a5e2b872a428c401645b566bc73ab1706c605b0",
+  "source": "github.com/vpavlin/gamekit@e17de12a3e95f57bb8f972fcc4119358da5e7d8b",
+  "from": "bubble_core.lgx",
+  "approved": "2026-12-15",
   "dependencies": [
    {
     "name": "delivery_module",
@@ -277,6 +307,21 @@
   ]
  },
  {
+  "game": "grassroots",
+  "name": "grassroots_core",
+  "version": "0.4.5",
+  "sha256": "fc275e1632a38508b6d1ff6cb4eda3decb28300d83f71583f5309de60d265f9a",
+  "source": "github.com/vpavlin/gamekit@e17de12a3e95f57bb8f972fcc4119358da5e7d8b",
+  "from": "grassroots_core.lgx",
+  "approved": "2026-12-15",
+  "dependencies": [
+   {
+    "name": "delivery_module",
+    "version": ">=0.4.0"
+   }
+  ]
+ },
+ {
   "game": "skyway",
   "name": "skyway",
   "version": "0.5.2",
@@ -353,6 +398,21 @@
   ]
  },
  {
+  "game": "skyway",
+  "name": "skyway_core",
+  "version": "0.5.5",
+  "sha256": "7afb1c6e51daf9a5875c1bac5a08c271585bfb26152908764af4aed7730ed7ca",
+  "source": "github.com/vpavlin/gamekit@e17de12a3e95f57bb8f972fcc4119358da5e7d8b",
+  "from": "skyway_core.lgx",
+  "approved": "2026-12-15",
+  "dependencies": [
+   {
+    "name": "delivery_module",
+    "version": ">=0.4.0"
+   }
+  ]
+ },
+ {
   "game": "stackfall",
   "name": "stackfall",
   "version": "0.1.0",
@@ -411,6 +471,21 @@
   "source": "vpavlin/gamekit@e0d9b13d36111f17b272c4878cb088a6fa9ff4de",
   "from": "logos-stackfall_core-module.lgx",
   "approved": "2026-12-10",
+  "dependencies": [
+   {
+    "name": "delivery_module",
+    "version": ">=0.4.0"
+   }
+  ]
+ },
+ {
+  "game": "stackfall",
+  "name": "stackfall_core",
+  "version": "0.1.2",
+  "sha256": "261ee07bd55297d9fec5945ba1ae691dee72171f5079e4156b22cbe15003158d",
+  "source": "github.com/vpavlin/gamekit@e17de12a3e95f57bb8f972fcc4119358da5e7d8b",
+  "from": "stackfall_core.lgx",
+  "approved": "2026-12-15",
   "dependencies": [
    {
     "name": "delivery_module",
