@@ -22,7 +22,9 @@ The biggest step. Take the function that advances the game and everything it cal
 - **Nothing from the window.** Ski's slope was the window's size, and a wide window had a second
   path, so players weren't on the same game. Fix the size and scale the picture.
 - **Remove test keys and cheats.** Ski's T key jumped ahead, and added points.
-- **A key press is an edge.** Inputs repeat every tick, so compare with the last one or a held key hops forever.
+- **A key press is an edge.** Inputs repeat every tick, so compare with the last one or a held key hops forever. Comparing
+  is not enough for an action that must happen once per press (a press can be replaced before a tick sees it): give it a
+  press number, as in [build-a-game.md, step 3](build-a-game.md#step-3-input-held-and-one-shot).
 - **Choose what earns a chunk** of proof of work. In Ski it's a lambda: its points count when the proof arrives.
 - **Every way to end is an input or a rule.** Pressing R to finish became an input bit, so a replay ends there too.
 

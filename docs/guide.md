@@ -1,5 +1,8 @@
 # Building a game on gamekit
 
+**New here? Follow [build-a-game.md](build-a-game.md)**: the model, the build step by step, and the
+definition of done a release is held to. This page is the reference for the interfaces and formats.
+
 A gamekit game is two Basecamp modules, like any Basecamp app: a **core** (C++, all the logic)
 and a **view** (QML, draws and steers). The core links gamekit; the rules also build to a
 WebAssembly **verifier** for the gifter. Porting a game you already have? See [porting.md](porting.md). Three worked examples: Grassroots
@@ -51,6 +54,10 @@ What `step(input, digests)` must do:
 
 - `input` is your own encoding (≥ 0); `-1` means "repeat the last input" (the record stores
   changes only, so treat `-1` exactly like the previous input, every bit of it);
+- the input is a **level**: the session applies the last frame's input on every tick until the
+  next frame, so one frame's input acts on 0 to 3 ticks. Right for held keys; a one-shot action
+  (rotate, jump, fire) needs a press sequence number in the input, see
+  [build-a-game.md, step 3](build-a-game.md#step-3-input-held-and-one-shot);
 - `digests` are the chunk numbers whose proofs arrive at this tick, always the head of your
   `queue()` in order: move them from the queue into the digested chunks;
 - earned work goes into `queue()` as `{tick, stateHash32()}`: the proof binds to that moment;
@@ -131,7 +138,10 @@ Tests and the harness use a loopback (`gk::loopback`).
 If scores are played under other rules than a claim (Bubble: a claim game has a goal, the
 leaderboard is endless mode), set `HostConfig::scoreParams`: `newGame({"scored": true})` plays them,
 the board checks against them, and any ending counts if `Spec::score` gives it a score. The
-Arcade's directory entry then carries the same `params`. See `games/bubble`.
+Arcade's directory entry then carries the same `params`. See `games/bubble`. A scored mode must still queue
+chunks (uncapped, in an endless mode): the check verifies the proofs a record holds, so a mode
+without chunks is checked by replay alone and its scores cost nothing to make. `sdk/check-game.sh`
+plays the bot under `scoreParams` and fails if it earns no chunk.
 
 ## The beacon
 
@@ -151,8 +161,9 @@ source, so the player and the gifter must use the same one.
 - **The harness** ([`sdk/harness/render.sh`](../sdk/harness/render.sh)): screenshots of your
   view against your real module surface, in-process, with your bot playing (`BOT=1`). No
   Basecamp needed: `sdk/harness/render.sh games/mygame "root.start(true);;;;"`.
-- **`sdk/check-game.sh games/mygame`**: the tests, the SDK copies, the WASM build and the
-  native-vs-WASM comparison, in one go. When the two builds disagree it traces both, tick by
+- **`sdk/check-game.sh games/mygame`**: packaging (its own icon, new versions, the view's pin of
+  its core), the SDK copies, the tests, the mode probe (every mode costs proof of work), the WASM
+  build and the native-vs-WASM comparison, in one go. When the two builds disagree it traces both, tick by
   tick, and names the first tick that differs (tick 0: the game made from the seed already
   differs). Put everything generated from the seed into `stateHash32()` and it shows up at once.
 
