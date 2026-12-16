@@ -516,18 +516,26 @@ std::string DeliveryNode::outcome(const std::string& id) {
 // From a fleet Store node (the first that answers; some refuse dials at times), at most 14 days back,
 // newest first, up to 450 messages.
 bool DeliveryNode::history(const std::string& topic, int64_t sinceMs, const OnMessage& on) {
+    bool more = false;
+    return history(topic, sinceMs, 0, [&on](const std::string& hash, std::vector<unsigned char> bytes, int64_t) { on(hash, std::move(bytes)); }, more) >= 0;
+}
+
+int DeliveryNode::history(const std::string& topic, int64_t sinceMs, int64_t untilMs, const OnStored& on, bool& more) {
+    more = false;
     std::shared_ptr<logos::LpClient> c;
-    { std::lock_guard<std::mutex> l(d->m); if (d->phase != "ready") return false; c = d->calls; d->storeTried = true; }
+    { std::lock_guard<std::mutex> l(d->m); if (d->phase != "ready") return -1; c = d->calls; d->storeTried = true; }
     const std::string pubsub = pubsubTopicOf(topic);
-    if (pubsub.empty()) return true;
+    if (pubsub.empty()) return 0;
     const int64_t oldest = (int64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(
         std::chrono::system_clock::now().time_since_epoch()).count() - (int64_t)14 * 86400 * 1000000000LL;
     const int64_t since = std::max(oldest, sinceMs * 1000000);
     std::string cursor;
     static std::atomic<size_t> first{0};             // the Store node that answered last
-    for (int page = 0, got = 0; page < 10 && got < 450; page++) {
+    int got = 0;
+    for (int page = 0; page < 10 && got < 450; page++) {
         json q = {{"requestId", "gk-history-" + std::to_string(page)}, {"includeData", true}, {"paginationForward", false},
                   {"pubsubTopic", pubsub}, {"contentTopics", json::array({topic})}, {"timeStart", since}, {"paginationLimit", 100}};
+        if (untilMs > 0) q["timeEnd"] = untilMs * 1000000 + 999999;   // to the end of that millisecond
         if (!cursor.empty()) q["paginationCursor"] = cursor;
         json resp;
         std::string refusals;
@@ -536,7 +544,7 @@ bool DeliveryNode::history(const std::string& topic, int64_t sinceMs, const OnMe
             const size_t i = (from + k) % n;
             logos::CallError err;
             const json r = parseReply(c->invoke("storeQuery", json::array({q.dump(), kFleet[i], 8000}), &err, 12000));
-            if (!r.is_object() || !r.contains("success")) return false;      // Delivery itself doesn't answer: not six times
+            if (!r.is_object() || !r.contains("success")) return -1;         // Delivery itself doesn't answer: not six times
             { std::lock_guard<std::mutex> l(d->m); d->answeredAt = steadyMs(); }
             if (!r.value("success", false)) {
                 std::string why = r.contains("error") && r["error"].is_string() ? r["error"].get<std::string>() : "no reason";
@@ -553,7 +561,7 @@ bool DeliveryNode::history(const std::string& topic, int64_t sinceMs, const OnMe
             { std::lock_guard<std::mutex> l(d->m); changed = d->storeSaid != (good ? "ok" : refusals); if (good) d->storeSilentAt = 0; else if (!d->storeSilentAt) d->storeSilentAt = began; d->storeSaid = good ? "ok" : refusals; }
             if (changed) d->say("history servers: " + std::string(good ? "answered" : "none answered") + " in " + std::to_string(steadyMs() - began) + " ms" + (refusals.empty() ? "" : " (" + refusals + ")"));
         }
-        if (!resp.is_object() || !resp.contains("messages") || !resp["messages"].is_array()) return false;
+        if (!resp.is_object() || !resp.contains("messages") || !resp["messages"].is_array()) return -1;
         { std::lock_guard<std::mutex> l(d->m); d->storeAt = d->answeredAt = steadyMs(); }
         for (const auto& x : resp["messages"]) {
             if (!x.is_object() || !x.contains("message") || !x["message"].is_object()) continue;
@@ -567,14 +575,16 @@ bool DeliveryNode::history(const std::string& topic, int64_t sinceMs, const OnMe
             }
             std::vector<unsigned char> bytes;
             if (msg.contains("payload") && msg["payload"].is_string() && fromBase64(msg["payload"].get<std::string>(), bytes)) {
-                on(x.value("messageHash", std::string()), std::move(bytes));
+                const int64_t at = msg.contains("timestamp") && msg["timestamp"].is_number() ? msg["timestamp"].get<int64_t>() / 1000000 : 0;
+                on(x.value("messageHash", std::string()), std::move(bytes), at);
                 got++;
             }
         }
         cursor = resp.value("paginationCursor", std::string());
-        if (cursor.empty()) return true;
+        if (cursor.empty()) return got;
     }
-    return true;
+    more = !cursor.empty();
+    return got;
 }
 
 std::string DeliveryNode::rln() {

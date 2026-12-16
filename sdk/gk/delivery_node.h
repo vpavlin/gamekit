@@ -30,6 +30,11 @@ public:
     std::string outcome(const std::string& id);
     // What the network's Store nodes have for a topic since then, newest first. False if none answered.
     bool history(const std::string& topic, int64_t sinceMs, const OnMessage& on);
+    // One stretch of it, for paging past that cap (gk::mp's catch-up): sinceMs <= timestamp <= untilMs
+    // (unix ms; untilMs 0 = now), newest first, at most about 450, each with its timestamp (unix ms).
+    // Returns how many came, -1 if none answered; more = the Store holds older ones in the stretch.
+    using OnStored = std::function<void(const std::string& hash, std::vector<unsigned char> bytes, int64_t atMs)>;
+    int history(const std::string& topic, int64_t sinceMs, int64_t untilMs, const OnStored& on, bool& more);
 
     std::string rln();          // "Ready (active membership)", "" = unknown
     nlohmann::json health();    // {"light", "text", "fix", "peers", "node", "version", "storeSecs", "log": [...]}

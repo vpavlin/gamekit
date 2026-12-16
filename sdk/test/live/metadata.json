@@ -1,0 +1,30 @@
+{
+  "name": "gk_mp_probe",
+  "display_name": "gk::mp probe",
+  "version": "0.0.1",
+  "type": "core",
+  "interface": "universal",
+  "category": "games",
+  "description": "Test only: plays gk::mp's reference games (Nim, Highbid) with a bot over Logos Delivery, and measures each move's latency",
+  "main": "gk_mp_probe_plugin",
+  "dependencies": [
+    {
+      "name": "delivery_module",
+      "version": ">=0.4.0"
+    }
+  ],
+  "nix": {
+    "packages": {
+      "build": ["libsodium", "curl"],
+      "runtime": ["libsodium", "curl"]
+    },
+    "external_libraries": [],
+    "cmake": {
+      "find_packages": [],
+      "extra_sources": [],
+      "extra_include_dirs": ["src", "gk", "mp"],
+      "extra_link_libraries": []
+    }
+  },
+  "optional_dependencies": ["rln_module"]
+}
