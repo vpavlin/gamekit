@@ -50,7 +50,7 @@ Two small files (`verifier/`). `compare.js` checks that the WebAssembly and nati
 
 ## 4. The core module
 
-One forwarding line per method, plus `delivery_module` and `rln_module` as optional dependencies.
+One forwarding line per method, plus `delivery_module` (`>=0.4.0`) as a dependency and `rln_module` as an optional one.
 
 ## 5. The view
 
@@ -72,5 +72,4 @@ screens, as Ski and Bubble do: GameShell offers to post a score only after a win
 the top of the repository, as Ski's is, make a directory of links. Then try the packages in Basecamp, and
 [submit the game](submit.md).
 
-A package installed from a file doesn't bring its optional modules, so install `delivery_module` too when
-you test that way. From a repository it comes along.
+When you test with packages installed from files, install `delivery_module` (0.4 or newer) yourself as well. From a repository it comes along.
