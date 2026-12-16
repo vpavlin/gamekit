@@ -116,14 +116,15 @@ and lists the score only if the replay ends at exactly that score. Nobody has to
 the sender, not a server. The board ([`board.h`](../sdk/gk/board.h)) keeps the best 200, re-posts
 the player's best every 30 minutes (so Delivery's Store hands it to newcomers), and remembers the
 player's name. In the module, pass `gk::deliveryTransport("mygame_core")` and the module's data
-directory to `makeHost`. Declare `delivery_module` and `rln_module` as **optional**
-dependencies (`"optional_dependencies"` in metadata.json, plus `delivery_module` and
-`rln_module` flake inputs so the builder gets their LIDL contracts; copy them from
-games/skyway/core). The core calls them by name, and Basecamp loads a module only when an open
-app declares it: without the declaration, the board says Delivery isn't available and a claim
-never reaches `rln_module` unless Chat or Loam happens to be open. Optional dependencies are
-installed with the game when a repository the player has offers them (Logos Official does, and
-that stack is a few hundred MB), and the game still loads without them.
+directory to `makeHost`. Declare `delivery_module` as a **dependency** at `>=0.4.0` (the cores
+speak Delivery 0.4's API; an older Delivery can't carry scores) and `rln_module` as an **optional**
+dependency (`"optional_dependencies"` in metadata.json), plus `delivery_module` and `rln_module`
+flake inputs so the builder gets their LIDL contracts; copy all of it from games/skyway/core. The
+core calls them by name, and Basecamp loads a module only when an open app declares it: without the
+declaration, the board says Delivery isn't available and a claim never reaches `rln_module` unless
+Chat or Loam happens to be open. Delivery is installed with the game; `rln_module` comes along when
+a repository the player has offers it (Logos Official does), and the game still loads and plays
+without it.
 
 When a board comes online it also asks the logos.test fleet's Store for the last 14 days of scores.
 Tests and the harness use a loopback (`gk::loopback`).
