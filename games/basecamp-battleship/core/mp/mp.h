@@ -18,6 +18,7 @@
 //    "pub", "prev", "state", "when", "body", "sig"}
 //   sig = Ed25519 over canonical(msg) = "gk-mp/1\n" + the JSON without "sig", keys sorted, no spaces.
 //   An open has room "" and seat 0; the room id is sha256(canonical(open)).
+#include <algorithm>
 #include <array>
 #include <condition_variable>
 #include <cstdint>
@@ -212,6 +213,20 @@ constexpr int64_t kResendEveryMs = 60 * 1000;        // a need, a re-send of one
 // the Store, and the join's own catch-up ran before it existed. So the player asks the Store again this long
 // after every join (Store queries cost no messages, so no RLN).
 constexpr int64_t kSettleCatchUpsMs[] = {2500, 8000, 30000};
+// While the player waits for someone else (a seat that is due, a roster, a seat for its join), it looks in
+// the Store on its own: when a message doesn't arrive live (seen between Basecamps on different networks),
+// the Store is the only way it comes. Asking costs no messages, so it doesn't wait for the once-a-minute
+// needs and re-posts. From kStoreFirstMs into the wait it looks every waited/8 (at least kStoreSoonMs, at
+// most kStoreMaxMs): an answer within a minute shows within ~8 s, one after an hour within ~8 min. Looks per
+// wait: ~11 in its first minute, ~36 in 30 min, ~92 in a day (a flat 15 s would be 5760). (Before: 60 s per missed message, so a Battleship start of two fleet commits took minutes.)
+constexpr int64_t kStoreFirstMs = 3000;
+constexpr int64_t kStoreSoonMs = 5000;
+constexpr int64_t kStoreMaxMs = 30 * 60 * 1000;
+// Is a Store look due, waitedMs into a wait, the last look lastMs ago?
+inline bool storeLookDue(int64_t waitedMs, int64_t lastMs) {
+    if (waitedMs < kStoreFirstMs) return false;
+    return lastMs >= std::min(kStoreMaxMs, std::max(kStoreSoonMs, waitedMs / 8));
+}
 
 // What the layer needs from a network. Delivery: deliveryNet() in mp_delivery.h.
 struct Net {
