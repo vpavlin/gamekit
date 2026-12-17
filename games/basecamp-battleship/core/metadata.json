@@ -2,7 +2,7 @@
   "name": "basecamp_battleship_core",
   "display_name": "Basecamp Battleship Core",
   "icon": "icon.png",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "type": "core",
   "interface": "universal",
   "category": "games",
