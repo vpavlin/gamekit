@@ -171,9 +171,13 @@ Item {
     }
     Timer { interval: root.screen === "play" ? 15000 : 5000; repeat: true; triggeredOnStart: true; running: root.activeNow; onTriggered: root.pollBoard() }
 
-    // The claim game's goal, so the start screen can say what a win takes.
+    // The claim game's goal, so the start screen can say what a win takes. The method is
+    // "snapshot": it is the host's surface method that carries params(), the rules' defaults
+    // with the environment's overrides merged in (ROCKCRACKER_PARAMS and friends), so a tuned
+    // or test-run game says the goal it will actually be played at. There is no "status"
+    // method on the host; calling one left this at the default and the start screen lied.
     function pollStatus() {
-        callVia("status", [], function (raw) {
+        callVia("snapshot", [], function (raw) {
             const r = root.parse(raw)
             if (r && r.params && r.params.goal) root.claimWaves = r.params.goal
         })

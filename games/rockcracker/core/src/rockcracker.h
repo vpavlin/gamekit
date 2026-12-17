@@ -192,7 +192,7 @@ struct Game : public gk::Game {
     gk::Rng rng;
 
     // The ship.
-    int sx = kWorldW / 2, sy = kWorldH / 2;   // world units
+    int sx = (kWorldW / 2) * 64, sy = (kWorldH / 2) * 64;   // Q6, like every position: units × 64
     int kvx = 0, kvy = 0;                     // Q6 drift
     int sa = 0;                               // angle 0..255
     bool shipUp = true;

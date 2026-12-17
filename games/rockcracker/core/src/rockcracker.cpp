@@ -160,8 +160,8 @@ void Game::killShip() {
 }
 
 void Game::respawn() {
-    sx = kWorldW / 2;
-    sy = kWorldH / 2;
+    sx = (kWorldW / 2) * 64;   // Q6: the centre the clear-check above tests
+    sy = (kWorldH / 2) * 64;
     kvx = 0;
     kvy = 0;
     sa = 0;

@@ -250,6 +250,33 @@ static void measure(const char* label, gk::test::Options o, int games) {
            (worst + 160 <= gk::kMaxClaimBytes) ? "fits" : "OVER BUDGET");
 }
 
+// The ship starts, and respawns, at the centre of the world — in the units the picture
+// speaks. The Q6 conversion once left the start and the respawn assignments in world
+// units: a ship born at (8, 5), a rock's death sentence in the corner, while the
+// respawn's clear-centre check looked at the Q6 centre and the rock-spawn safe-distance
+// measured from the corner. The bot cannot catch this — it adapts to wherever the ship
+// is — so the assertion has to name the centre itself.
+static void spawnPositions() {
+    const std::string seed = "0000000000000000000000000000000000000000000000000000000000000001";
+    Params p;
+    p.maxTicks = 1000000;
+    Game g(seed, p);
+    CHECK(g.shipX() == kWorldW / 2 && g.shipY() == kWorldH / 2,
+          "the ship did not start at the centre of the world: (%d, %d)", g.shipX(), g.shipY());
+    // No input at all: a ship that does not move is eventually hit, and the respawn must
+    // put it back where the clear-check watches, not where it died.
+    int diedAt = -1;
+    for (int t = 0; t < 20000 && !g.over(); t++) {
+        g.step(0, {});
+        if (diedAt < 0 && !g.shipAlive()) diedAt = t;
+        if (diedAt >= 0 && g.shipAlive()) break;   // respawned
+    }
+    CHECK(diedAt >= 0, "the ship never died with no input in 20000 ticks");
+    CHECK(g.shipAlive(), "the ship never respawned after dying at tick %d", diedAt);
+    CHECK(g.shipX() == kWorldW / 2 && g.shipY() == kWorldH / 2,
+          "respawn did not put the ship at the centre of the world: (%d, %d)", g.shipX(), g.shipY());
+}
+
 int main(int argc, char** argv) {
     if (sodium_init() < 0) return 2;
     bool measureMode = false;
@@ -293,6 +320,7 @@ int main(int argc, char** argv) {
     gk::test::report(sp, o, std::max(2, o.games / 3), "default rules");
     fails += gk::test::run(sp, o);
     edges();
+    spawnPositions();
     claimSize(6);
     endlessMode(2);
     smokeHost();
