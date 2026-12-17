@@ -745,6 +745,54 @@ static void testLossy(bool echo, int lossPct, bool highbid, int seats) {
     printf("  over after %d s: %zu messages, %d needs, %d answers, %d re-posts\n", secs, distinct.size(), needs, answered, reposted);
 }
 
+// Nothing arrives live (two Basecamps whose relays miss each other): every message comes from the Store,
+// and a waiting player looks there on its own instead of waiting half a deadline to ask (a live
+// Battleship start of two fleet commits once took minutes). Seated over the Store too.
+static void testStoreOnly() {
+    printf("Store only: no message arrives live\n");
+    auto spec = mpt::nimSpec();
+    auto hub = std::make_shared<LoopbackHub>();
+    int64_t now = kT0;
+    hub->clock = [&now] { return now; };
+    hub->drop = [](const std::string&, int) { return true; };
+    Player a(spec, Key::make(), loopback(hub), "", [&now] { return now; });
+    Player b(spec, Key::make(), loopback(hub), "", [&now] { return now; });
+    OpenRules rules;
+    rules.rules = spec.rulesVersion; rules.minSeats = 2; rules.maxSeats = 2; rules.params = json{{"stones", 9}};
+    const std::string room = a.create(rules);
+    now += 5000;
+    b.join(room);
+    const int64_t joined = now;
+    bool asked = false, rostered = false;
+    int64_t seatedAt = 0, roundAt = 0, worstRound = 0, lastRound = -1;
+    std::string why;
+    for (int s = 0; s < 2 * 3600 && !(a.room().over() && b.room().over()); s++) {
+        now += 500;
+        a.tick(); b.tick();
+        while (hub->deliver()) {}
+        if (!asked) asked = b.requestSeat("b", why);
+        if (!rostered)
+            for (auto& j : a.room().joins())
+                if (j.pub == b.key().pub()) { rostered = a.roster({a.key().pub(), j.pub}, why); break; }
+        if (!seatedAt && b.room().phase() == "playing") seatedAt = roundAt = now;
+        for (Player* p : {&a, &b})
+            for (auto& d : p->room().due())
+                if (d.seat == p->seat()) p->act(d.slot, json{{"n", 1}}, why);
+        while (hub->deliver()) {}
+        if (seatedAt && a.room().round() != lastRound) {
+            if (lastRound >= 0) worstRound = std::max(worstRound, now - roundAt);
+            lastRound = a.room().round();
+            roundAt = now;
+        }
+    }
+    printf("  seated %.1f s after the join, over %.1f s after it, slowest round %.1f s\n", (seatedAt - joined) / 1e3,
+           (now - joined) / 1e3, worstRound / 1e3);
+    CHECK(a.room().over() && b.room().over() && a.room().stateHash() == b.room().stateHash());
+    CHECK(seatedAt && seatedAt - joined <= 15000);
+    CHECK(worstRound <= 2 * kStoreSoonMs);       // was 60 s: a need waited for half the 2-minute deadline
+    CHECK(now - joined <= 60000);
+}
+
 // A seat that is gone: the others ask and re-post a few times, not every second.
 static void testRateLimits() {
     printf("rate limits with a silent seat\n");
@@ -756,8 +804,10 @@ static void testRateLimits() {
     // Asks per (round, slot): every max(1 min, deadline/4) = 1 min from half the deadline. Re-posts:
     // every max(1 min, deadline/2) = 1 min. Both ~29 in 29 minutes, not 1800.
     printf("  30 min: %d needs, %d re-posts, %d Store catch-ups\n", p.counters().needsSent, p.counters().reposted, p.counters().catchUps);
-    // Store catch-ups: the join's, the 3 settling ones after it (kSettleCatchUpsMs), one per minute of asking.
-    CHECK(p.counters().needsSent <= 31 && p.counters().reposted <= 31 && p.counters().catchUps <= 35);
+    // Store catch-ups: the join's, the 3 settling ones after it (kSettleCatchUpsMs), and the waiting player's
+    // own looks (storeLookDue(): every waited/8, ~36 in 30 min), and the ones a need brings (once a minute,
+    // when no look was due anyway): 54 measured, against 1800 for one every second.
+    CHECK(p.counters().needsSent <= 31 && p.counters().reposted <= 31 && p.counters().catchUps <= 60);
     CHECK(t.ps[1]->counters().needsSent == 0 && t.ps[1]->counters().reposted == 0);   // seat 1 is due itself: it has nothing to wait for
     // Answers: seat 1 holds seat 0's take and is asked for it many times; it sends it at most once a minute.
     CHECK(t.ps[1]->counters().answered <= 31);
@@ -769,6 +819,7 @@ static void testRateLimits() {
     ub.silent = {1};
     playTicking(u, std::ref(ub), 3600);
     CHECK(u.ps[0]->counters().needsSent == 0 && u.ps[0]->counters().reposted == 0);
+    CHECK(u.ps[0]->counters().catchUps <= 50);   // ~41 own Store looks in the hour, not one every few seconds
 }
 
 // A restart: the player comes back from its log, and the Store fills in what it missed meanwhile.
@@ -1083,6 +1134,7 @@ int main() {
     testJoin();
     testLivePlayer();
     testNoSendUnderLock();
+    testStoreOnly();
     printf("\n%d checks passed, %d failed\n", passes, fails);
     return fails ? 1 : 0;
 }

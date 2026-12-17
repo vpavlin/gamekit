@@ -809,7 +809,7 @@ void Player::tick() {
                 want.insert(m["prev"].get<std::string>());
     if (r.phase() == "waiting for the open" || r.phase() == "waiting for the roster") {
         // Not seated yet: a join or a roster sent before our subscription listened is only in the Store.
-        if (now - lobbyStoreAt_ >= 20000) {
+        if (storeLookDue(now - joinedAt_, now - lobbyStoreAt_)) {
             lobbyStoreAt_ = now;
             const int64_t start = r.open().is_null() ? 0 : r.open()["when"].get<int64_t>();
             catchUpFrom(std::max<int64_t>(0, start - kCatchUpBackMs));
@@ -841,9 +841,11 @@ void Player::tick() {
             if (mr > r.round() || (mr == r.round() && m["state"] != r.stateHash())) { behind = true; break; }
         }
         bool waitingOnOthers = false;
+        int64_t waited = behind ? kStoreFirstMs : -1;   // behind: something is surely out there, look every kStoreSoonMs
         for (auto& d : r.due()) {
             if (d.seat == me) continue;
             const int64_t dl = r.deadline(d.slot), since = r.dueSince(d.seat);
+            waited = std::max(waited, now - since);
             const bool silent = now >= since + dl / 2;
             if (silent) waitingOnOthers = true;
             if (!behind && !silent) continue;
@@ -866,10 +868,13 @@ void Player::tick() {
                 sendRaw(r.messages().at(head).dump());
             }
         }
+        // Waiting on someone: what they sent may have missed us live and be only in the Store.
+        if (waited >= 0 && storeLookDue(waited, now - catchUpAt_)) wantStore = true;
     }
 
-    // The Store too: it costs no messages.
-    if (wantStore && now - catchUpAt_ >= kResendEveryMs) {
+    // The Store too: it costs no messages. Asked for by a need (at most once a minute), or by a wait above
+    // (storeLookDue() paced it already).
+    if (wantStore && now - catchUpAt_ >= kStoreSoonMs) {
         const int64_t start = r.open().is_null() ? 0 : r.open()["when"].get<int64_t>();
         catchUpFrom(std::max<int64_t>(0, start - kCatchUpBackMs));
     }
