@@ -944,6 +944,8 @@ struct LivePlayer::Shared {
     std::deque<std::pair<size_t, std::string>> inbox;       // (handler, bytes)
     struct Fetch { std::string topic; int64_t since; size_t handler; int tries; int64_t at; };
     std::deque<Fetch> fetches;
+    struct Out { std::string topic, bytes; int tries; int64_t at; };
+    std::deque<Out> outbox;                                 // in order; the head is tried until it goes or gives up
     std::unique_ptr<Net> inner;
     void push(size_t h, std::string bytes) {
         std::lock_guard<std::mutex> l(m);
@@ -965,7 +967,14 @@ struct Queued : Net {
         std::weak_ptr<LivePlayer::Shared> w = q;
         q->inner->subscribe(topic, [w, h](const std::string& bytes) { if (auto s = w.lock()) s->push(h, bytes); });
     }
-    bool send(const std::string& topic, const std::string& bytes, std::string& why) override { return q->inner->send(topic, bytes, why); }
+    // Queued, never sent here: the player is locked while it calls this (see sendOut()).
+    bool send(const std::string& topic, const std::string& bytes, std::string& why) override {
+        std::lock_guard<std::mutex> l(q->m);
+        if (q->outbox.size() >= 1000) { why = "too many sends waiting"; return false; }
+        q->outbox.push_back({topic, bytes, 0, 0});
+        q->cv.notify_all();
+        return true;
+    }
     bool history(const std::string& topic, int64_t sinceMs, OnMessage on) override {
         std::lock_guard<std::mutex> l(q->m);
         auto h = historyHandler.find(topic);   // the player hands the same receive() every time: keep one
@@ -988,12 +997,14 @@ LivePlayer::LivePlayer(Spec spec, Key key, std::unique_ptr<Net> net, std::string
     player_ = std::make_unique<Player>(std::move(spec), key, std::move(queued), std::move(dir), clock ? std::move(clock) : Player::Clock(systemMs));
     pump_ = std::thread([this] { pump(); });
     fetch_ = std::thread([this] { fetch(); });
+    send_ = std::thread([this] { sendOut(); });
 }
 
 LivePlayer::~LivePlayer() {
     { std::lock_guard<std::mutex> l(q_->m); q_->stop = true; q_->cv.notify_all(); }
     pump_.join();
     fetch_.join();
+    send_.join();
     std::lock_guard<std::mutex> l(m_);
     player_.reset();   // the inner net (its subscriptions) goes with it
 }
@@ -1018,6 +1029,31 @@ void LivePlayer::pump() {
                 lastTick = std::chrono::steady_clock::now();
             }
         }
+    }
+}
+
+// The sends, in order, with no lock held while the network has them (a Basecamp send blocks on IPC).
+// A failed head is tried again before anything behind it, so the room's chain goes out as it was made.
+// On stop, whatever is still queued gets one last try (a leave() just before the player goes, say).
+void LivePlayer::sendOut() {
+    for (;;) {
+        Shared::Out o;
+        bool last = false;
+        {
+            std::unique_lock<std::mutex> l(q_->m);
+            q_->cv.wait_for(l, std::chrono::milliseconds(1000), [&] { return q_->stop || (!q_->outbox.empty() && q_->outbox.front().at <= systemMs()); });
+            if (q_->outbox.empty()) { if (q_->stop) return; continue; }
+            if (!q_->stop && q_->outbox.front().at > systemMs()) continue;
+            o = std::move(q_->outbox.front());
+            q_->outbox.pop_front();
+            last = q_->stop;
+        }
+        std::string why;
+        if (q_->inner->send(o.topic, o.bytes, why) || last || o.tries >= 30) continue;
+        o.tries++;
+        o.at = systemMs() + std::min<int64_t>(10000, 2000LL * o.tries);
+        std::lock_guard<std::mutex> l(q_->m);
+        q_->outbox.push_front(std::move(o));
     }
 }
 

@@ -1,4 +1,5 @@
 // gk::mp: games played to the end over the loopback, and the attacks the layer must refuse.
+#include <atomic>
 #include <cstdio>
 #include <filesystem>
 #include <map>
@@ -980,6 +981,75 @@ static void testLivePlayer() {
     CHECK(c.with([](Player& p) { return p.room().winners(); }) == a.with([](Player& p) { return p.room().winners(); }));
 }
 
+// A LivePlayer must never hold its lock while the network sends. In Basecamp a send is a blocking IPC
+// call; seen live (2026-12-17, two Basecamps): the pump thread sent under the lock, the module's main
+// thread waited for the lock to answer the view, and the core never moved again ("no room", only a
+// restart helped). So every send is checked here: while it is in flight, another thread must get
+// through with() at once.
+static void testNoSendUnderLock() {
+    printf("LivePlayer: no send while the player is locked\n");
+    auto hub = std::make_shared<LoopbackHub>();
+    auto lock = std::make_shared<std::mutex>();
+    struct Watch {
+        std::atomic<LivePlayer*> lp{nullptr};
+        std::atomic<int> sends{0}, held{0};
+    };
+    struct Checked : Net {
+        std::unique_ptr<Net> in;
+        std::shared_ptr<std::mutex> m;
+        std::shared_ptr<Watch> w;
+        void subscribe(const std::string& t, OnMessage on) override { std::lock_guard<std::mutex> l(*m); in->subscribe(t, on); }
+        bool send(const std::string& t, const std::string& b, std::string& why) override {
+            w->sends++;
+            if (LivePlayer* lp = w->lp.load(); lp && w->held < 3) {   // three are proof enough; each costs 2 s
+                auto probe = std::make_shared<std::atomic<bool>>(false);
+                std::thread([lp, probe] { lp->with([](Player&) { return 0; }); *probe = true; }).detach();
+                const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+                while (!*probe && std::chrono::steady_clock::now() < until) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+                if (!*probe) w->held++;   // the probe thread finishes once the lock is let go
+            }
+            std::lock_guard<std::mutex> l(*m);
+            return in->send(t, b, why);
+        }
+        int historyPage(const std::string& t, int64_t s, int64_t u, const OnStored& on, bool& more) override {
+            std::lock_guard<std::mutex> l(*m);
+            return in->historyPage(t, s, u, on, more);
+        }
+    };
+    auto wa = std::make_shared<Watch>(), wb = std::make_shared<Watch>();
+    auto net = [&](std::shared_ptr<Watch> w) { auto n = std::make_unique<Checked>(); n->in = loopback(hub); n->m = lock; n->w = w; return n; };
+    OpenRules rules;
+    rules.params = {{"stones", 9}};
+    LivePlayer a(mpt::nimSpec(), Key::make(), net(wa), ""), b(mpt::nimSpec(), Key::make(), net(wb), "");
+    wa->lp = &a;
+    wb->lp = &b;
+    const std::string room = a.with([&](Player& p) { return p.create(rules); });
+    b.with([&](Player& p) { p.join(room); });
+    auto pump = [&] { std::lock_guard<std::mutex> l(*lock); hub->deliver(); };
+    auto wait = [&](auto cond) {
+        for (int i = 0; i < 1500; i++) { pump(); if (cond()) return true; std::this_thread::sleep_for(std::chrono::milliseconds(10)); }
+        return false;
+    };
+    CHECK(wait([&] { return b.with([](Player& p) { return p.room().phase() == "waiting for the roster"; }); }));
+    const std::string pb = b.with([](Player& p) { return p.key().pub(); });
+    a.with([&](Player& p) { std::string why; return p.roster({p.key().pub(), pb}, why); });
+    bool over = wait([&] {
+        for (LivePlayer* lp : {&a, &b})
+            lp->with([&](Player& p) {
+                for (auto& d : p.room().due())
+                    if (d.seat == p.seat()) { std::string why; p.act(d.slot, {{"n", 1}}, why); }
+                return 0;
+            });
+        return a.with([](Player& p) { return p.room().over(); }) && b.with([](Player& p) { return p.room().over(); });
+    });
+    CHECK(over);
+    CHECK(wa->sends + wb->sends > 4);
+    CHECK(wa->held == 0 && wb->held == 0);
+    if (wa->held || wb->held) printf("  sends made while the player was locked: %d + %d\n", wa->held.load(), wb->held.load());
+    wa->lp = nullptr;
+    wb->lp = nullptr;
+}
+
 int main() {
     testEnvelope();
     for (int n : {2, 3, 12}) testNim(n);
@@ -1012,6 +1082,7 @@ int main() {
     testLateSubscription();
     testJoin();
     testLivePlayer();
+    testNoSendUnderLock();
     printf("\n%d checks passed, %d failed\n", passes, fails);
     return fails ? 1 : 0;
 }
