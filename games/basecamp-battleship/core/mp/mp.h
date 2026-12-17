@@ -333,8 +333,12 @@ private:
 
 // A Player for a module: network messages arrive on any thread and wait in a queue; one thread hands
 // them to the player and ticks it every second; Store catch-ups run on another, so a slow Store never
-// holds up a move (one that got no answer is tried again every 10 s, up to 30 times). Use the player
-// only through with(). The Net's send() is called with the lock held; its callbacks must not block.
+// holds up a move (one that got no answer is tried again every 10 s, up to 30 times). Sends go out in
+// order on a third thread, never with the player locked: in a Basecamp module a send is a blocking IPC
+// call, and a module whose main thread waits for the lock while the lock waits for that call never moves
+// again. A send that fails is tried again (2 s, then up to every 10 s, 30 times); the destructor gives
+// what is still queued one last try. Use the player only through with(); the Net's callbacks must not
+// block.
 class LivePlayer {
 public:
     LivePlayer(Spec spec, Key key, std::unique_ptr<Net> net, std::string dir, Player::Clock clock = nullptr);
@@ -345,10 +349,11 @@ public:
 private:
     void pump();
     void fetch();
+    void sendOut();
     std::shared_ptr<Shared> q_;
     std::mutex m_;
     std::unique_ptr<Player> player_;
-    std::thread pump_, fetch_;
+    std::thread pump_, fetch_, send_;
 };
 
 }
