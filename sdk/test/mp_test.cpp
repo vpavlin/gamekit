@@ -349,6 +349,35 @@ static void attackSecondRoster() {
     CHECK(t.agree());
 }
 
+// Two players: a creator about to lose signs a second roster. The joiner played on the first one, so
+// that one stands and the creator is out; the joiner wins.
+static void attackSecondRoster2p() {
+    printf("attack 5b: a second roster to escape a loss (two players)\n");
+    Table t(mpt::nimSpec(), 2);
+    std::string why;
+    for (int i = 0; i < 2; i++) {
+        t.tick(); t.ps[0]->act("take", {{"n", 1}}, why); t.settle();
+        t.tick(); t.ps[1]->act("take", {{"n", 1}}, why); t.settle();
+    }
+    Key sock = Key::make();
+    json ros = t.r(0).composeRoster(t.ps[0]->key(), {t.ps[0]->key().pub(), sock.pub()}, t.now, why);
+    t.send(ros);
+    t.settle();
+    for (int i = 0; i < 2; i++) {
+        CHECK(t.r(i).phase() == "over");
+        CHECK(t.r(i).winners() == std::vector<int>{1});
+        CHECK(t.r(i).equivocations().size() == 1);
+        CHECK(t.r(i).roster()[1] == t.ps[1]->key().pub());
+    }
+    CHECK(t.agree());
+    // Before the joiner has played, a second roster still voids the room.
+    Table u(mpt::nimSpec(), 2);
+    u.tick(); u.ps[0]->act("take", {{"n", 1}}, why); u.settle();
+    u.send(u.r(0).composeRoster(u.ps[0]->key(), {u.ps[0]->key().pub(), sock.pub()}, u.now, why));
+    u.settle();
+    CHECK(u.r(1).phase() == "void" && u.r(1).winners().empty());
+}
+
 // ---- Rules of the layer ----
 
 static void testStateMismatch() {
@@ -960,6 +989,7 @@ int main() {
     attackMovedFleet();
     attackNoReveal();
     attackSecondRoster();
+    attackSecondRoster2p();
     testStateMismatch();
     testEarlySkip();
     testFutureDated();

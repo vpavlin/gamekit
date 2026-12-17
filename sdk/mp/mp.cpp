@@ -368,9 +368,24 @@ void Room::rebuild() {
         if (m["when"].get<int64_t>() < openWhen) { problem(m, "dated before the open"); continue; }
         rosters.push_back(&m);
     }
+    // Two rosters. In a two-seat room where the other seat has played on exactly one of them, that one
+    // stands and the creator is out (the other seat wins): otherwise a creator about to lose could void
+    // the room. With more seats, taking the creator out from round 0 would undo the states everyone else
+    // signed, so the room is void, as it is when nobody else has played yet.
+    bool creatorOut = false;
     if (rosters.size() > 1) {
         equivocations_.push_back({0, 0, *rosters[0], *rosters[1]});
-        return voidRoom("the creator signed two rosters");
+        std::vector<const json*> played;
+        for (const json* r : rosters) {
+            const json& seats = r->at("body").contains("seats") ? r->at("body")["seats"] : json();
+            if (!seats.is_array() || seats.size() != 2 || !seats[1].is_string()) continue;
+            const std::string rid = msgId(*r);
+            for (auto& [id, m] : msgs_)
+                if (seatKind(m["kind"]) && m["prev"] == rid && m["pub"] == seats[1] && m["seat"] == 1) { played.push_back(r); break; }
+        }
+        if (played.size() != 1) return voidRoom("the creator signed two rosters");
+        rosters = played;
+        creatorOut = true;
     }
     if (rosters.empty()) { phase_ = "waiting for the roster"; return; }
     const json& ros = *rosters[0];
@@ -395,6 +410,7 @@ void Room::rebuild() {
     // Seat chains. Each message points at its seat's previous one (the first at the roster).
     // Two messages on one link is a fork: the seat signed two histories.
     std::vector<int64_t> eqRound((size_t)n, INT64_MAX);
+    if (creatorOut) eqRound[0] = 0;
     std::set<std::pair<std::string, std::string>> pairs;   // a re-signed act is a fork and a double slot: one proof
     auto equivocate = [&](int seat, const json& a, const json& b) {
         const std::string x = msgId(a), y = msgId(b);
