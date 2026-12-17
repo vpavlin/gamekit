@@ -2,7 +2,7 @@
   "name": "basecamp_battleship",
   "display_name": "Basecamp Battleship",
   "icon": "icon.png",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "type": "ui_qml",
   "category": "games",
   "description": "Basecamp Battleship — turn-based two-player battleship over Logos Delivery. Hide five ships of different shapes on your 10x10 grid and fire at your opponent's. Create a room or join an open table. A two-minute turn timer keeps the game moving",
