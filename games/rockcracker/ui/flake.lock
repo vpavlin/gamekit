@@ -102752,18 +102752,18 @@
       },
       "locked": {
         "dir": "games/rockcracker/core",
-        "lastModified": 1797452572,
-        "narHash": "sha256-E5bdyhwaPKpXnbV2J4fVR0FzDQrfAUcFyqNatRn1epE=",
+        "lastModified": 1797517037,
+        "narHash": "sha256-vuDc/SP/gEcAUhL1Ipb37O8PqLlAXKWbhTJb2oGG4gw=",
         "owner": "vpavlin",
         "repo": "gamekit",
-        "rev": "d6ff8ad19948e77e6e3772d68044999279524fa4",
+        "rev": "6ed5b129315da3dd9b73ce57f538b2acb46640d6",
         "type": "github"
       },
       "original": {
         "dir": "games/rockcracker/core",
         "owner": "vpavlin",
         "repo": "gamekit",
-        "rev": "d6ff8ad19948e77e6e3772d68044999279524fa4",
+        "rev": "6ed5b129315da3dd9b73ce57f538b2acb46640d6",
         "type": "github"
       }
     },
