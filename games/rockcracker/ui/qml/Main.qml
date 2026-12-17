@@ -63,6 +63,7 @@ Item {
     property bool checkedWin: false      // a finished game whose replay checked out (submit-able)
     property bool endless: false         // no goal, no claim: play until the last ship is gone
     property int claimWaves: 6           // the claim game's goal, read from the core's status
+    function waveWord(n) { return n === 1 ? "wave" : "waves" }   // "1 waves" reads like a typo, and it is
     property string boardStatus: ""      // leaderboard()'s status: "error: no leaderboard here" means no node
     // A score can only be posted if (a) the game was seeded from a public beacon, so others can replay it,
     // and (b) this Basecamp has a delivery node for the board. Say which one is missing rather than
@@ -430,9 +431,10 @@ Item {
                     color: root.cSub; font.pixelSize: 14
                     text: root.paused && root.screen === "play" ? "P to go on."
                           : root.screen === "start" || root.screen === "starting"
-                            ? "Break the rocks, dodge the rest. Hold the on-screen buttons or the keyboard: arrows / A D turn, up / W thrusts, space / Z / X fires (fire streams while held). ENDLESS goes on until the last ship is gone; the points you score go on the board. A CLAIM GAME is " + root.claimWaves + " waves, every two proven with work; win it to claim a membership."
+                            ? "Break the rocks, dodge the rest. Hold the on-screen buttons or the keyboard: arrows / A D turn, up / W thrusts, space / Z / X fires (fire streams while held). ENDLESS goes on until the last ship is gone; the points you score go on the board. A CLAIM GAME is " + root.claimWaves + " " + root.waveWord(root.claimWaves) + ", every two proven with work; win it to claim a membership."
                             : (root.fr ? (root.fr.points + " points · " + root.fr.waves
-                                          + (root.endless ? " waves" : " of " + root.fr.goal + " waves")
+                                          + (root.endless ? " " + root.waveWord(root.fr.waves)
+                                                          : " of " + root.fr.goal + " " + root.waveWord(root.fr.goal))
                                           + " in " + Math.floor(root.fr.seconds / 60) + ":" + ("0" + (Math.floor(root.fr.seconds) % 60)).slice(-2)
                                           + (root.endless ? "" : " · " + root.fr.chunks + " of " + root.fr.chunksNeeded + " proofs")) : "")
                 }
@@ -497,7 +499,7 @@ Item {
                     spacing: 8
                     visible: !root.paused && (root.screen === "start" || root.screen === "scored" || root.screen === "over" || root.screen === "won")
                     LogosButton { width: parent.width; text: root.screen === "start" ? "Play endless" : "Play endless again"; onClicked: root.startGame(true) }
-                    LogosButton { width: parent.width; text: "Claim game (" + root.claimWaves + " waves)"; onClicked: root.startGame(false) }
+                    LogosButton { width: parent.width; text: "Claim game (" + root.claimWaves + " " + root.waveWord(root.claimWaves) + ")"; onClicked: root.startGame(false) }
                     Text {
                         width: parent.width; horizontalAlignment: Text.AlignHCenter; color: root.cFaint; font.pixelSize: 11
                         text: "Enter plays endless"
