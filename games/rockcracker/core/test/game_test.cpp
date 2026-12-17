@@ -212,8 +212,75 @@ static void smokeHost() {
     printf("host: ok\n");
 }
 
+// ── measurement: what does play at a given input chattiness actually record? ──
+// The gifter's cap is gk::kMaxClaimBytes and the kit's claimSize() allowance puts the record
+// budget at about kMaxClaimBytes-160. botEvery is the test kit's dial for how often the bot
+// re-decides; the human wrapper is the rate a real claim is played at: a hand holds a key for
+// at least a few ticks and rests between bursts, so the record sees a change every holdTicks
+// at most. Both dials exist so the budget question is answered with numbers, not prose.
+struct HumanBot {
+    int64_t holdTicks;
+    mutable int last = -2;
+    mutable int64_t changed = -1000000;
+    HumanBot(int ms) : holdTicks(int64_t(ms) * kTickHz / 1000) {}
+    int operator()(const gk::Game& g) const {
+        int want = bot(g);
+        if (g.tick() - changed < holdTicks) return last;   // a hand holds
+        if (want != last) { last = want; changed = g.tick(); }
+        return last;
+    }
+};
+
+static void measure(const char* label, gk::test::Options o, int games) {
+    const gk::Spec sp = spec();
+    int won = 0;
+    size_t worst = 0;
+    int64_t worstTicks = 0, sumWon = 0;
+    for (int i = 0; i < games; i++) {
+        gk::test::Played pl = gk::test::play(sp, gk::test::randomSeed(), o);
+        if (!pl.won) continue;
+        won++;
+        sumWon += pl.ticks;
+        size_t n = pl.rec.toBin().size();
+        if (n > worst) { worst = n; worstTicks = pl.ticks; }
+    }
+    printf("measure: %-24s won %2d/%2d  avg win %4lld s  longest win %4lld s  largest record %4zu B  claim ~%4zu B / %zu  %s\n",
+           label, won, games, won ? (long long)(sumWon / won / kTickHz) : 0,
+           (long long)(worstTicks / kTickHz), worst, worst + 160, gk::kMaxClaimBytes,
+           (worst + 160 <= gk::kMaxClaimBytes) ? "fits" : "OVER BUDGET");
+}
+
 int main(int argc, char** argv) {
     if (sodium_init() < 0) return 2;
+    bool measureMode = false;
+    int gamesArg = 0;
+    for (int i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "--measure")) measureMode = true;
+        else if (isdigit((unsigned char)argv[i][0])) gamesArg = atoi(argv[i]);
+    }
+    if (measureMode) {
+        const int games = gamesArg ? gamesArg : 12;
+        gk::test::Options base;
+        base.pow = gk::Pow{3, 64};
+        base.digestTicks = 45;
+        for (int every : {1, 2, 3, 4}) {
+            gk::test::Options o = base;
+            o.bot = bot;
+            o.botEvery = every;
+            char label[64];
+            snprintf(label, sizeof label, "botEvery %d", every);
+            measure(label, o, games);
+        }
+        for (int ms : {150, 300, 500}) {
+            gk::test::Options o = base;
+            o.bot = HumanBot(ms);
+            o.botEvery = 1;
+            char label[64];
+            snprintf(label, sizeof label, "human hand %d ms", ms);
+            measure(label, o, games);
+        }
+        return 0;
+    }
     gk::test::Options o;
     o.bot = bot;
     o.botEvery = kBotEvery;

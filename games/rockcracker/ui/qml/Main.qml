@@ -550,6 +550,31 @@ Item {
                          : "fire: space / Z / X, or hold FIRE"; color: root.cFaint; font.pixelSize: 11 }
             }
 
+            // The claim budget, while inside the game that has to fit it. The session's frame
+            // already carries claimBytes and maxClaimBytes, but the gifter's cap is only
+            // checked at the won screen — measured at the default input cadence a win fits
+            // with room to spare for roughly ten minutes of play, and a slow win from there
+            // overflows. The player should see the budget fill, not discover the cap there.
+            // Endless games send no claim, so they do not carry a budget.
+            Column {
+                spacing: 2
+                width: parent.width
+                visible: root.fr !== null && !root.endless
+                Text { text: "CLAIM BUDGET"; color: root.cFaint; font.pixelSize: 11 }
+                Text { text: root.fr ? (root.fr.claimBytes + " / " + root.fr.maxClaimBytes + " B") : "—"
+                         color: !root.fr ? root.cText
+                                : (root.fr.claimBytes > root.fr.maxClaimBytes ? root.cBad
+                                   : (root.fr.claimBytes * 4 > root.fr.maxClaimBytes * 3 ? root.cAccent : root.cText))
+                         font.pixelSize: 20; font.bold: true }
+                Text { visible: root.fr !== null && root.fr.claimBytes > root.fr.maxClaimBytes
+                         text: "over the gifter's cap — a win from here cannot be claimed; stop or let the game end"
+                         color: root.cBad; font.pixelSize: 11; wrapMode: Text.WordWrap; width: parent.width }
+                Text { visible: root.fr !== null && root.fr.claimBytes <= root.fr.maxClaimBytes
+                              && root.fr.claimBytes * 4 > root.fr.maxClaimBytes * 3
+                         text: "three quarters of the cap — a slow win from here may not fit"
+                         color: root.cAccent; font.pixelSize: 11; wrapMode: Text.WordWrap; width: parent.width }
+            }
+
             // proof of work (claim game) — endless digests too, so a posted score costs work to fake
             Column {
                 spacing: 6
