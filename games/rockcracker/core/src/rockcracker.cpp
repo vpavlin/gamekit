@@ -330,8 +330,11 @@ std::string Game::step(int input, const std::vector<int64_t>& digests) {
 
     t_++;
 
-    // ── waves: an empty field is a wave cleared; the next one spawns at once.
-    if (!over_ && rk.empty()) {
+    // ── waves: an empty field is a wave cleared; the next one spawns at once. A cleared wave is
+    // counted once per spawned wave: while the goal wave's proof is held back the field stays empty
+    // and the next wave is not spawned, and without the guard the counter would run up one per tick
+    // (a won screen once said "7 of 1 waves", and the summary of a verified claim repeated it).
+    if (!over_ && rk.empty() && wavesCleared < wave_) {
         wavesCleared++;
         // ALL of the work that is already earned goes into the queue, bound to this tick and state,
         // so no proof can be searched for before the work exists (the same contract the other games

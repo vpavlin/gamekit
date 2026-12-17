@@ -277,6 +277,35 @@ static void spawnPositions() {
           "respawn did not put the ship at the centre of the world: (%d, %d)", g.shipX(), g.shipY());
 }
 
+// A cleared wave counts once. With the goal wave's proof held back the field stays empty and the
+// next wave is not spawned, so the empty-field block would run once per tick and the counter would
+// climb: a won screen once said "7 of 1 waves", and the summary of a verified claim repeated it.
+// The guard counts a wave once per spawned wave; this holds a proof back and checks the count.
+static void wavesHoldAtGoal() {
+    for (int seed = 1; seed <= 4; seed++) {
+        char hex[65];
+        snprintf(hex, sizeof hex, "%064x", seed);
+        Params p;
+        p.goal = 1; p.chunk = 1; p.maxTicks = 1000000;
+        Game g(hex, p);
+        // Play with the bot and never digest: the chunk is queued when the goal wave clears,
+        // and from then on the field stays empty until a proof arrives.
+        int64_t t = 0;
+        while (!g.over() && g.pending() == 0 && t < 20000) { g.step(bot(g), {}); t++; }
+        if (g.over() || g.pending() == 0) continue;   // lost the ship or never cleared: next seed
+        CHECK(g.waves() == 1, "waves was %lld when the goal wave cleared", (long long)g.waves());
+        for (int i = 0; i < 600 && !g.over(); i++) g.step(-1, {});
+        CHECK(!g.over(), "the game ended while the proof was held back");
+        CHECK(g.waves() == 1, "waves ran up to %lld while the proof was held", (long long)g.waves());
+        CHECK(g.pending() == 1, "the queued chunk went missing while held");
+        g.step(-1, {0});   // the proof arrives
+        CHECK(g.over() && g.won(), "the game did not end when the proof arrived");
+        CHECK(g.waves() == 1, "waves was %lld on the won screen", (long long)g.waves());
+        return;
+    }
+    CHECK(false, "no seed reached the goal wave with proofs held back");
+}
+
 int main(int argc, char** argv) {
     if (sodium_init() < 0) return 2;
     bool measureMode = false;
@@ -321,6 +350,7 @@ int main(int argc, char** argv) {
     fails += gk::test::run(sp, o);
     edges();
     spawnPositions();
+    wavesHoldAtGoal();
     claimSize(6);
     endlessMode(2);
     smokeHost();

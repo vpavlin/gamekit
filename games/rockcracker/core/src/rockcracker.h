@@ -17,7 +17,10 @@
 
 namespace rockcracker {
 
-constexpr int kRulesVersion = 2;   // rules 2: positions in Q6, no per-tick drift rounding; the four
+constexpr int kRulesVersion = 3;   // rules 3: a cleared wave counts once per spawned wave — the
+                                   // empty-field counter no longer runs up while the goal wave's
+                                   // proof is held back (it fed the state hash and the summary).
+                                   // Rules 2: positions in Q6, no per-tick drift rounding; the four
                                    // held keys, autofire, waves, points on the board, as in rules 1
 
 // The world: an integer rectangle that wraps (a torus). Positions AND velocities are in 64ths of a
