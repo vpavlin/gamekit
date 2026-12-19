@@ -3,7 +3,7 @@
 // check and the claim all live in the core, so a win here is provable by anyone (the gifter's WASM
 // verifier replays the record).
 //
-// Keys: ←/→ move · ↑ or X rotate · Z rotate back · ↓ soft drop · Space hard drop · C hold ·
+// Keys: ←/→ move · ↑ or Space rotate · Z rotate back · ↓ soft drop · X hard drop · C hold ·
 //       P pause · Esc give up.
 
 import QtQuick
@@ -105,6 +105,25 @@ Item {
            ? "Not posted: this Basecamp has no Logos Delivery module to carry scores."
            : (root.boardStatus.indexOf("error") === 0 ? ("Not posted yet: the board isn't connected (" + root.boardStatus.substring(7) + ")") : ""))
     property bool paused: false
+    property bool confirmQuit: false   // Esc once in a claim game: paused, asking whether to give up
+    // A won claim game whose membership isn't claimed yet: Enter must not start a new game over it.
+    readonly property bool claimWaiting: root.screen === "won" && !root.endless && root.claimable && root.claim.state !== "active"
+    // The claim game's goal, from the core's params (its defaults with the environment's overrides), so
+    // the screens say what this core will actually ask for.
+    property int claimGoal: 30
+    property int claimChunk: 5
+    function pollParams() {
+        callVia("snapshot", [], function (raw) {
+            const r = root.parse(raw)
+            if (r && r.params) {
+                if (r.params.goal > 0) root.claimGoal = r.params.goal
+                if (r.params.chunk > 0) root.claimChunk = r.params.chunk
+            }
+        })
+    }
+    readonly property int proofsNeeded: root.fr && root.fr.goal > 0
+        ? Math.ceil(root.fr.goal / Math.max(1, root.fr.chunk)) : Math.ceil(root.claimGoal / Math.max(1, root.claimChunk))
+    function linesWord(n) { return n + (n === 1 ? " line" : " lines") }
     property var scores: ({})
     property string nickname: ""
     property bool nameLoaded: false
@@ -131,7 +150,7 @@ Item {
         root.endless = !!endless
         root.forceActiveFocus()
         root.screen = "starting"; root.message = ""; root.fr = null; root.info = null
-        root.claim = { state: "", result: null }; root.posted = { state: "", result: null }; root.paused = false
+        root.claim = { state: "", result: null }; root.posted = { state: "", result: null }; root.paused = false; root.confirmQuit = false
         root.checkedWin = false
         root.onceQueue = []; root.held = "none"; root.tapped = ""
         callVia("newGame", [root.endless ? "{\"scored\":true}" : "{}"], function (raw) {
@@ -201,7 +220,7 @@ Item {
             }
         })
     }
-    Timer { interval: root.screen === "play" ? 15000 : 5000; repeat: true; triggeredOnStart: true; running: root.activeNow; onTriggered: root.pollBoard() }
+    Timer { interval: root.screen === "play" ? 15000 : 5000; repeat: true; triggeredOnStart: true; running: root.activeNow; onTriggered: { root.pollBoard(); if (root.screen === "start") root.pollParams() } }
 
     // ── the frame loop: one call in flight at a time (Stackfall needs an ordered input, not a rate)
     function pump() {
@@ -238,10 +257,16 @@ Item {
 
     Keys.onPressed: function (e) {
         if (e.isAutoRepeat) { e.accepted = true; return }        // the core repeats a held key itself
-        if (e.key === Qt.Key_Escape) { root.giveUp(); e.accepted = true; return }
-        if (e.key === Qt.Key_P) { root.togglePause(); e.accepted = true; return }
+        if (e.key === Qt.Key_Escape) {
+            // Endless: Esc ends the run and its lines are the score. A claim game asks first: one stray
+            // Esc must not throw a game and its proofs away.
+            if (root.screen === "play" && !root.endless && !root.confirmQuit) { if (!root.paused) root.togglePause(); root.confirmQuit = true }
+            else { root.confirmQuit = false; root.paused = false; root.giveUp() }
+            e.accepted = true; return
+        }
+        if (e.key === Qt.Key_P) { root.confirmQuit = false; root.togglePause(); e.accepted = true; return }
         if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && root.screen !== "play" && root.screen !== "starting"
-                && root.screen !== "checking") { root.startGame(true); e.accepted = true; return }
+                && root.screen !== "checking" && !root.claimWaiting) { root.startGame(true); e.accepted = true; return }
         if (root.screen !== "play" || root.paused) return
         if (e.key === Qt.Key_Left || e.key === Qt.Key_A) { root.held = "left"; root.tapped = "left" }
         else if (e.key === Qt.Key_Right || e.key === Qt.Key_D) { root.held = "right"; root.tapped = "right" }
@@ -322,7 +347,7 @@ Item {
                 Text {
                     width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
                     color: root.cText; font.pixelSize: 26; font.bold: true
-                    text: root.paused && root.screen === "play" ? "Paused"
+                    text: root.paused && root.screen === "play" ? (root.confirmQuit ? "Give up this game?" : "Paused")
                           : root.screen === "won" ? "You made it!"
                           : root.screen === "scored" ? "Game over"
                           : root.screen === "over" ? "Game over"
@@ -332,12 +357,12 @@ Item {
                 Text {
                     width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
                     color: root.cSub; font.pixelSize: 14
-                    text: root.paused && root.screen === "play" ? "P to go on."
+                    text: root.paused && root.screen === "play" ? (root.confirmQuit ? "It ends here and can't be claimed. Esc again to give up, P to keep playing." : "P to go on.")
                           : root.screen === "start" || root.screen === "starting"
-                            ? "Clear lines as the pieces fall. ENDLESS goes on until the well fills; the lines you clear go on the board. A CLAIM GAME is thirty lines, every five proven with work; win it to claim a membership."
+                            ? "Clear lines as the pieces fall. ENDLESS goes on until the well fills; the lines you clear go on the board. A CLAIM GAME is " + root.linesWord(root.claimGoal) + ", every " + (root.claimChunk === 1 ? "line" : root.claimChunk + " lines") + " proven with work; win it to claim a membership."
                             : (root.fr ? (root.fr.lines + (root.fr.lines === 1 ? " line" : " lines") + " in "
                                           + Math.floor(root.fr.seconds / 60) + ":" + ("0" + (Math.floor(root.fr.seconds) % 60)).slice(-2)
-                                          + (root.endless ? "" : " · " + root.fr.chunks + " of 6 proofs")) : "")
+                                          + (root.endless ? "" : " · " + root.fr.chunks + " of " + Math.ceil(root.fr.goal / Math.max(1, root.fr.chunk)) + " proofs")) : "")
                 }
                 Text {
                     width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
@@ -368,6 +393,7 @@ Item {
                               : root.posted.state === "done" ? "Posted to the board"
                               : ("Post " + (root.fr ? root.fr.lines : 0) + " lines as " + (nameField.text.trim() || "anonymous"))
                         enabled: root.checkedWin && root.postable && root.posted.state !== "posting" && root.posted.state !== "done"
+                        variant: enabled ? LogosButton.Variant.Primary : LogosButton.Variant.Secondary
                         onClicked: { root.publishScore(); root.forceActiveFocus() }
                     }
                     Text {
@@ -385,13 +411,17 @@ Item {
                     width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
                     color: root.cSub; font.pixelSize: 13
                     visible: root.screen === "won" && root.claim.state !== ""
-                    text: "Claim: " + root.claim.state
+                    text: ({ asking: "Asking the gifter: it replays your game and checks its proofs, then registers a membership. This takes a minute or two.",
+                             pending: "Requested: waiting for the membership to go active. This can take several minutes.",
+                             active: "Your membership is active. Restart Basecamp to start using it.",
+                             failed: "The claim didn't go through: " + ((root.claim.result && (root.claim.result.message || root.claim.result.error)) || "unknown error") })[root.claim.state] || ""
                 }
                 LogosButton {
                     width: parent.width
                     text: root.claim.state === "asking" || root.claim.state === "pending" ? "Claiming…" : "Claim RLN membership"
                     visible: root.screen === "won" && !root.endless && root.claimable && root.claim.state !== "active"
                     enabled: !(root.claim.state === "asking" || root.claim.state === "pending")
+                    variant: enabled ? LogosButton.Variant.Primary : LogosButton.Variant.Secondary
                     onClicked: root.claimMembership()
                 }
 
@@ -399,11 +429,16 @@ Item {
                     width: parent.width
                     spacing: 8
                     visible: !root.paused && (root.screen === "start" || root.screen === "scored" || root.screen === "over" || root.screen === "won")
-                    LogosButton { width: parent.width; text: root.screen === "start" ? "Play endless" : "Play endless again"; onClicked: root.startGame(true) }
-                    LogosButton { width: parent.width; text: "Claim game (30 lines)"; onClicked: root.startGame(false) }
+                    LogosButton {
+                        width: parent.width; text: root.screen === "start" ? "Play endless" : "Play endless again"
+                        // What Enter does: the main action, unless a claim or a score to post is waiting.
+                        variant: !root.claimWaiting && !(submitButton.visible && submitButton.enabled) ? LogosButton.Variant.Primary : LogosButton.Variant.Secondary
+                        onClicked: root.startGame(true)
+                    }
+                    LogosButton { width: parent.width; text: "Claim game (" + root.linesWord(root.claimGoal) + ")"; onClicked: root.startGame(false) }
                     Text {
                         width: parent.width; horizontalAlignment: Text.AlignHCenter; color: root.cFaint; font.pixelSize: 11
-                        text: "Enter plays endless"
+                        text: root.claimWaiting ? "Enter plays endless once you've claimed" : "Enter plays endless"
                     }
                 }
             }
@@ -491,12 +526,12 @@ Item {
                 spacing: 6
                 width: parent.width
                 visible: root.fr !== null
-                Text { text: root.endless ? "PROOF OF WORK (backs your score)" : "PROOF OF WORK (6 needed to claim)"; color: root.cFaint; font.pixelSize: 11 }
+                Text { text: root.endless ? "PROOF OF WORK (backs your score)" : "PROOF OF WORK (" + root.proofsNeeded + " needed to claim)"; color: root.cFaint; font.pixelSize: 11 }
                 Row {
                     spacing: 6
                     visible: !root.endless
                     Repeater {
-                        model: 6
+                        model: Math.min(root.proofsNeeded, 16)   // a box per proof (a very long claim shows the first 16)
                         Rectangle {
                             width: 20; height: 20; radius: 4
                             color: root.fr && index < root.fr.chunks ? root.cOk

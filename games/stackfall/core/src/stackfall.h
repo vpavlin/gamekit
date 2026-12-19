@@ -18,7 +18,11 @@
 
 namespace stackfall {
 
-constexpr int kRulesVersion = 1;   // rules 1: a press is the level until the player does something else,
+constexpr int kRulesVersion = 2;   // rules 2: the 7-bag deals all seven (rules 1 skipped each later bag's
+                                  // first piece), NEXT looks into the following bag, a held direction
+                                  // acts every kRepeat ticks (rules 1: ticks 0,3,4,7,8...) and a new
+                                  // direction or press acts at once.
+                                  // rules 1: a press is the level until the player does something else,
                                   // the leaderboard is a won game's ticks, summary has ticks/seconds
 constexpr int kCols = 10;
 constexpr int kRows = 20;              // visible rows; row 0 is the top
@@ -97,8 +101,14 @@ struct Game : public gk::Game {
     int pieceX() const { return px; }
     int pieceY() const { return py; }
     int holdType() const { return hold; }
-    int nextType(int i) const { return bag[(size_t)(bagPos + i) % bag.size()]; }
+    // The i-th piece after the current one: this bag's rest, then the next bag (already shuffled).
+    int nextType(int i) const {
+        const size_t k = bagPos + (size_t)i;
+        return k < bag.size() ? bag[k] : nextBag[(k - bag.size()) % nextBag.size()];
+    }
     int64_t lines() const { return linesCleared; }
+    int64_t dealt() const { return dealt_; }          // pieces drawn from the bags so far (the first included)
+    int lastDealt() const { return lastDealt_; }      // the type of the last one drawn
     // Accepted one-shots (rotate, hard drop, hold). "Ten taps are ten actions" is proved on this counter:
     // cells cannot prove it, because a 20-row well tops out after five pieces.
     int64_t oneShots() const { return oneShotsApplied; }
@@ -111,7 +121,8 @@ struct Game : public gk::Game {
     bool isEndless() const { return p.endless; }
 
   private:
-    void refillBag();
+    void shuffle(std::vector<int>& b);
+    int draw();                          // the next piece out of the bag
     bool collide(int x, int y, int t, int r) const;
     void spawn(int t);
     void lockPiece();
@@ -121,7 +132,10 @@ struct Game : public gk::Game {
     gk::Rng rng;
     std::vector<uint8_t> board;          // kCols * kRows, 0 empty, 1..7 the piece that settled there
     std::vector<int> bag;                // the 7-bag, in draw order
-    size_t bagPos = 0;
+    std::vector<int> nextBag;            // the one after it, shuffled ahead so NEXT can show it
+    size_t bagPos = 0;                   // the next piece to draw from `bag`
+    int64_t dealt_ = 0;                  // for tests and the view; follows from the state, so not hashed
+    int lastDealt_ = -1;
 
     int type = 0, rot = 0, px = 0, py = 0;
     int hold = -1;
@@ -131,7 +145,9 @@ struct Game : public gk::Game {
     int64_t oneShotsApplied = 0;
     int64_t fallTicks = 0;               // ticks since the piece last moved down
     int lastInput = kNone;
-    int repeatTicks = 0;
+    int repeatTicks = 0;                 // ticks left until a held direction acts again; 0 = not held
+    int repeatAct = kNone;               // the direction being held, and its press number
+    int64_t repeatPress = -1;
     int64_t lastShotPress = -1;   // the press number of the last one-shot that was applied
 
     std::vector<gk::Queued> q_;

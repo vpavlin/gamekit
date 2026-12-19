@@ -49,6 +49,51 @@ static void claimSize(int games) {
 
 // The rules' own edges, straight against a Game: a bad input is refused, the well fills one cell per
 // drop, and giving up ends the game as a recorded input.
+// Rules 2: the 7-bag deals all seven pieces of every bag, NEXT shows the pieces that really come (also
+// across a bag's end), and a held direction acts on ticks 0, 4, 8 (rules 1 skipped each later bag's first
+// piece, showed already-played pieces near a bag's end, and moved on ticks 0, 3, 4, 7, 8).
+static void bagAndRepeat() {
+    Params p = Params::endlessDefaults();
+    for (int s = 0; s < 6; s++) {
+        Game g(std::string(63, '0') + std::to_string(s + 1), p);
+        std::vector<int> dealt = {g.lastDealt()};
+        std::vector<int> predicted = {g.nextType(0), g.nextType(1), g.nextType(2)};
+        std::vector<std::vector<int>> promises;   // what NEXT showed before each draw
+        promises.push_back(predicted);
+        int64_t seen = g.dealt();
+        for (int t = 0; t < 20000 && !g.over(); t++) {
+            g.step(bot(g), {});
+            if (g.dealt() != seen) {
+                CHECK(g.dealt() == seen + 1, "two pieces dealt in one tick");
+                seen = g.dealt();
+                dealt.push_back(g.lastDealt());
+                promises.push_back({g.nextType(0), g.nextType(1), g.nextType(2)});
+            }
+        }
+        CHECK(dealt.size() >= 70, "seed %d: only %zu pieces dealt", s, dealt.size());
+        for (size_t b = 0; b + 7 <= dealt.size(); b += 7) {
+            std::set<int> kinds(dealt.begin() + (long)b, dealt.begin() + (long)b + 7);
+            CHECK(kinds.size() == 7, "seed %d: bag %zu dealt %zu kinds, not 7", s, b / 7, kinds.size());
+        }
+        // NEXT after draw n named the pieces n+1, n+2, n+3.
+        for (size_t n = 0; n + 3 < dealt.size(); n++)
+            for (int i = 0; i < 3; i++)
+                CHECK(promises[n][(size_t)i] == dealt[n + 1 + (size_t)i], "seed %d: NEXT[%d] after piece %zu showed %d, %d came",
+                      s, i, n, promises[n][(size_t)i], dealt[n + 1 + (size_t)i]);
+    }
+    // A held direction: acts at once, then every kRepeat ticks; a new direction acts at once.
+    Game g("0000000000000000000000000000000000000000000000000000000000000001", p);
+    std::vector<int> moved;
+    int x = g.pieceX();
+    for (int t = 0; t < 9; t++) {
+        g.step(makeInput(kLeft, 1), {});
+        if (g.pieceX() != x) { moved.push_back(t); x = g.pieceX(); }
+    }
+    CHECK(moved == std::vector<int>({0, 4, 8}), "a held left moved on %s", [&] { std::string s; for (int m : moved) s += std::to_string(m) + " "; return s; }().c_str());
+    g.step(makeInput(kRight, 2), {});
+    CHECK(g.pieceX() == x + 1, "a new direction did not act at once");
+}
+
 static void edges() {
     Params p;
     p.goal = 4; p.chunk = 2; p.maxTicks = 100000;
@@ -241,6 +286,7 @@ int main(int argc, char** argv) {
     gk::test::report(sp, o, std::max(2, o.games / 3), "default rules");
     fails += gk::test::run(sp, o);
     edges();
+    bagAndRepeat();
     claimSize(4);
     endlessMode(2);
     smokeHost();

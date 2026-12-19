@@ -73,7 +73,8 @@ bool Params::fromJson(const json& j, Params& o) {
         o.endless = j["endless"].get<bool>();
     }
     return get("goal", o.goal, 0, 10000) && get("chunk", o.chunk, 1, 1000) &&
-           get("minTicks", o.minTicks, 0, 1000000) && get("maxTicks", o.maxTicks, 1, 10000000);
+           get("minTicks", o.minTicks, 0, 1000000) && get("maxTicks", o.maxTicks, 1, 10000000) &&
+           o.minTicks <= o.maxTicks;   // else no claim game could ever be won, and nothing would say why
 }
 
 Game::Game(const std::string& seedHex, const Params& params) : p(params) {
@@ -82,20 +83,36 @@ Game::Game(const std::string& seedHex, const Params& params) : p(params) {
     // A 7-bag: each piece once per bag, so no run of six S-pieces, and the same bag everywhere.
     bag.resize(kPieces);
     for (int i = 0; i < kPieces; i++) bag[(size_t)i] = i;
-    refillBag();
-    spawn(bag[0]);
-    bagPos = 1;
+    shuffle(bag);
+    nextBag = bag;
+    shuffle(nextBag);
+    bagPos = 0;
+    const int first = draw();
+    spawn(first);
 }
 
-void Game::refillBag() {
+void Game::shuffle(std::vector<int>& b) {
     // Fisher-Yates over the 7 pieces: one draw per statement, into a named variable.
     for (int i = kPieces - 1; i > 0; i--) {
         const int64_t r = rng.below(i + 1);
         const int j = (int)r;
-        const int tmp = bag[(size_t)i];
-        bag[(size_t)i] = bag[(size_t)j];
-        bag[(size_t)j] = tmp;
+        const int tmp = b[(size_t)i];
+        b[(size_t)i] = b[(size_t)j];
+        b[(size_t)j] = tmp;
     }
+}
+
+int Game::draw() {
+    const int t = bag[bagPos];
+    bagPos++;
+    dealt_++;
+    lastDealt_ = t;
+    if (bagPos == bag.size()) {   // this bag is dealt: the next one (all seven of it) takes over
+        bag = nextBag;
+        shuffle(nextBag);
+        bagPos = 0;
+    }
+    return t;
 }
 
 bool Game::collide(int x, int y, int t, int r) const {
@@ -134,12 +151,7 @@ void Game::lockPiece() {
     }
     clearLines();
     // The next piece comes out of the bag; a new bag is shuffled when it runs out.
-    const int nxt = bag[bagPos % bag.size()];
-    bagPos++;
-    if (bagPos % bag.size() == 0) {
-        refillBag();
-        bagPos = 1;   // the freshly shuffled bag's first piece is the one drawn above
-    }
+    const int nxt = draw();
     spawn(nxt);
 }
 
@@ -195,18 +207,23 @@ std::string Game::step(int input, const std::vector<int64_t>& digests) {
     // Repeat: a held button acts every kRepeat ticks, a fresh press acts at once. A one-shot acts only
     // when its PRESS NUMBER is one we have not applied yet — the SDK will keep handing us the same level
     // for the ticks inside a frame's round trip, and those ticks are the same press, not a second one.
+    // A held direction acts on its first tick and then every kRepeat ticks (0, 4, 8, ...); another
+    // direction, or the same one pressed again (a new press number), is a fresh press and acts at once.
+    bool act = false;
     if (in == kNone) {
         repeatTicks = 0;
-    } else if (in == kLeft || in == kRight || in == kSoft) {
-        if (repeatTicks == 0) repeatTicks = kRepeat;
-        repeatTicks--;
-    }
-
-    bool act = false;
-    if (in == kHard || in == kRotCw || in == kRotCcw || in == kHold) {
+    } else if (in == kHard || in == kRotCw || in == kRotCcw || in == kHold) {
         if (press != lastShotPress) { act = true; lastShotPress = press; oneShotsApplied++; }
     } else if (in == kLeft || in == kRight || in == kSoft) {
-        act = (repeatTicks == 0 || repeatTicks == kRepeat - 1);
+        if (repeatTicks == 0 || in != repeatAct || press != repeatPress) {
+            act = true;
+            repeatTicks = (int)kRepeat;
+            repeatAct = in;
+            repeatPress = press;
+        } else if (--repeatTicks == 0) {
+            act = true;
+            repeatTicks = (int)kRepeat;
+        }
     }
 
     int softPoints = 0;
@@ -232,9 +249,7 @@ std::string Game::step(int input, const std::vector<int64_t>& digests) {
                     const int was = type;
                     if (hold < 0) {
                         hold = was;
-                        const int nxt = bag[bagPos % bag.size()];
-                        bagPos++;
-                        if (bagPos % bag.size() == 0) { refillBag(); bagPos = 1; }
+                        const int nxt = draw();
                         spawn(nxt);
                     } else {
                         const int h = hold;
@@ -318,7 +333,9 @@ uint32_t Game::stateHash32() const {
     for (int i = 0; i < 4; i++) mix(rng.s[i]);
     for (uint8_t v : board) mix(v);
     for (int v : bag) mix(v);
+    for (int v : nextBag) mix(v);
     mix((int64_t)bagPos);
+    mix(repeatTicks); mix(repeatAct); mix(repeatPress); mix(lastShotPress);
     return h;
 }
 
