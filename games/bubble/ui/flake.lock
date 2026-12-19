@@ -14,18 +14,18 @@
       },
       "locked": {
         "dir": "games/bubble/core",
-        "lastModified": 1797678312,
-        "narHash": "sha256-CVFAAY4kdv5bZprMP3mrelfV1M17OrLOZj5aVwqjyDE=",
+        "lastModified": 1797679232,
+        "narHash": "sha256-81Iwnq/LDwIMXEUJhnAYrJRAFAIVNAAfToxzmUyFWqA=",
         "owner": "vpavlin",
         "repo": "gamekit",
-        "rev": "3dcd226311815b8cf6912a3c2ed5c91927967115",
+        "rev": "9f90e47ae07f476f10514c419c3e5e9d4e7dc06b",
         "type": "github"
       },
       "original": {
         "dir": "games/bubble/core",
         "owner": "vpavlin",
         "repo": "gamekit",
-        "rev": "3dcd226311815b8cf6912a3c2ed5c91927967115",
+        "rev": "9f90e47ae07f476f10514c419c3e5e9d4e7dc06b",
         "type": "github"
       }
     },
