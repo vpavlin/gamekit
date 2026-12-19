@@ -68,6 +68,7 @@ Item {
     // Endless mode: no goal, the game ends when you are eaten (or Esc), and the score can be posted
     // to the leaderboard on Logos Delivery (every Bubble, and the Logos Arcade, replays it first).
     property bool endless: false
+    property bool confirmQuit: false   // Esc once in a claim game: paused, asking whether to give up
     property bool paused: false     // P: the view stops asking for frames, so the core stops the clock and the digestion
     function togglePause() {
         if (root.screen !== "play") return
@@ -84,7 +85,7 @@ Item {
     function startGame(endless) {
         root.forceActiveFocus()   // keys to the game, even after typing a name
         root.screen = "starting"; root.message = ""; root.fr = null; root.claim = { state: "", result: null }
-        root.endless = !!endless; root.posted = { state: "", result: null }; root.paused = false
+        root.endless = !!endless; root.posted = { state: "", result: null }; root.paused = false; root.confirmQuit = false
         root._buf = []; root._clock = 0; root._arriveMs = 0; root.boostKey = false
         callVia("newGame", [root.endless ? "{\"scored\":true}" : "{}"], function (raw) {
             var r = root.parse(raw)
@@ -241,8 +242,15 @@ Item {
     property int fps: 0             // frames from the core per second, as this view gets them
 
     Keys.onPressed: function (e) {
-        if (e.key === Qt.Key_Escape) { if (root.paused) root.togglePause(); root.giveUp(); return }
-        if (e.key === Qt.Key_P) { root.togglePause(); e.accepted = true; return }
+        if (e.key === Qt.Key_Escape) {
+            // Endless: Esc ends the game and banks the score. A claim game asks first: one stray Esc
+            // must not throw a run and its proofs away.
+            if (root.screen === "play" && !root.endless && !root.confirmQuit) { if (!root.paused) root.togglePause(); root.confirmQuit = true; e.accepted = true; return }
+            root.confirmQuit = false
+            if (root.paused) root.togglePause()
+            root.giveUp(); return
+        }
+        if (e.key === Qt.Key_P) { root.confirmQuit = false; root.togglePause(); e.accepted = true; return }
         if (e.key === Qt.Key_Space) { root.boostKey = true; e.accepted = true; return }
         root.setKey(e.key, true)
     }
@@ -403,11 +411,11 @@ Item {
         Column {
             anchors.centerIn: parent
             spacing: 8
-            Text { anchors.horizontalCenter: parent.horizontalCenter; color: root.cText; font.pixelSize: 30; font.bold: true; text: "Paused" }
+            Text { anchors.horizontalCenter: parent.horizontalCenter; color: root.cText; font.pixelSize: 30; font.bold: true; text: root.confirmQuit ? "Give up this game?" : "Paused" }
             Text { anchors.horizontalCenter: parent.horizontalCenter; color: root.cSub; font.pixelSize: 14
-                text: "The clock and your digestion wait too. Press P to go on." }
+                text: root.confirmQuit ? "It ends here and can't be claimed. Esc again to give up, P to keep playing." : "The clock and your digestion wait too. Press P to go on." }
         }
-        MouseArea { anchors.fill: parent; onClicked: root.togglePause() }
+        MouseArea { anchors.fill: parent; onClicked: { root.confirmQuit = false; root.togglePause() } }
     }
 
     // ── cards: start, checking, won, over
@@ -512,11 +520,13 @@ Item {
                         visible: root.screen === "won" && root.claimable && root.claim.state !== "active"
                         text: root.claim.state === "asking" || root.claim.state === "pending" ? "Claiming…" : root.claim.state === "" ? "Claim membership" : "Try again"
                         enabled: root.claim.state === "" || root.claim.state === "failed"
+                        variant: enabled ? LogosButton.Variant.Primary : LogosButton.Variant.Secondary
                         onClicked: root.claimMembership()
                     }
                     LogosButton {
                         visible: root.screen === "scored" && (root.posted.state === "" || root.posted.state === "failed")
                         text: "Post score"
+                        variant: LogosButton.Variant.Primary
                         onClicked: root.publishScore()
                     }
                     LogosButton {
@@ -528,6 +538,9 @@ Item {
                     LogosButton {
                         text: root.screen === "starting" ? "Starting…" : (root.screen === "start" ? "Play" : (root.endless ? "Play for a membership" : "Play again"))
                         enabled: root.screen !== "starting" && root.screen !== "checking"
+                        // The main action, unless a claim or a score is waiting (those are, above).
+                        variant: (root.screen === "start" || root.screen === "over" || (root.screen === "won" && (!root.claimable || root.claim.state === "active")))
+                                 ? LogosButton.Variant.Primary : LogosButton.Variant.Secondary
                         onClicked: root.startGame(false)
                     }
                 }
