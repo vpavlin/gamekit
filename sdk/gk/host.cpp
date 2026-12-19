@@ -143,6 +143,8 @@ std::string Host::leaderboard(int64_t top) {
     json l = b->list((int)std::clamp<int64_t>(top <= 0 ? 10 : top, 1, 100));
     l["ok"] = true;
     l["net"] = b->net();
+    // "online" means the board is subscribed; with no peers nothing gets in or out, so don't say it.
+    if (l.value("status", std::string()) == "online" && l["net"].value("peers", -1) == 0 && l["net"].value("light", std::string()) != "green") l["status"] = "offline: no peers";
     l["net"].erase("log");
     l["nickname"] = json::parse(nickname()).value("name", std::string());
     return l.dump();

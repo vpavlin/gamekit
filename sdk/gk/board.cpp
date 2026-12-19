@@ -35,6 +35,9 @@ Board::~Board() {
     stop_ = true;
     cv_.notify_all();
     if (worker_.joinable()) worker_.join();
+    // The transport goes first: it calls back into this board (inbox_, m_), and members are destroyed
+    // in reverse order, which would leave it running after them.
+    transport_.reset();
 }
 
 bool Board::better(const json& a, const json& b) const {
