@@ -3,7 +3,7 @@
 // check and the claim all live in the core, so a win here is provable by anyone (the gifter's WASM
 // verifier replays the record).
 //
-// Keys: ←/→ move · ↑ or X rotate · Z rotate back · ↓ soft drop · Space hard drop · C hold ·
+// Keys: ←/→ move · ↑ or Space rotate · Z rotate back · ↓ soft drop · X hard drop · C hold ·
 //       P pause · Esc give up.
 
 import QtQuick
@@ -105,6 +105,21 @@ Item {
            ? "Not posted: this Basecamp has no Logos Delivery module to carry scores."
            : (root.boardStatus.indexOf("error") === 0 ? ("Not posted yet: the board isn't connected (" + root.boardStatus.substring(7) + ")") : ""))
     property bool paused: false
+    // The claim game's goal, from the core's params (its defaults with the environment's overrides), so
+    // the screens say what this core will actually ask for.
+    property int claimGoal: 30
+    property int claimChunk: 5
+    function pollParams() {
+        callVia("snapshot", [], function (raw) {
+            var r = null
+            try { r = JSON.parse(raw) } catch (e) { return }
+            if (r && r.params) {
+                if (r.params.goal > 0) root.claimGoal = r.params.goal
+                if (r.params.chunk > 0) root.claimChunk = r.params.chunk
+            }
+        })
+    }
+    function linesWord(n) { return n + (n === 1 ? " line" : " lines") }
     property var scores: ({})
     property string nickname: ""
     property bool nameLoaded: false
@@ -201,7 +216,7 @@ Item {
             }
         })
     }
-    Timer { interval: root.screen === "play" ? 15000 : 5000; repeat: true; triggeredOnStart: true; running: root.activeNow; onTriggered: root.pollBoard() }
+    Timer { interval: root.screen === "play" ? 15000 : 5000; repeat: true; triggeredOnStart: true; running: root.activeNow; onTriggered: { root.pollBoard(); if (root.screen === "start") root.pollParams() } }
 
     // ── the frame loop: one call in flight at a time (Stackfall needs an ordered input, not a rate)
     function pump() {
@@ -334,10 +349,10 @@ Item {
                     color: root.cSub; font.pixelSize: 14
                     text: root.paused && root.screen === "play" ? "P to go on."
                           : root.screen === "start" || root.screen === "starting"
-                            ? "Clear lines as the pieces fall. ENDLESS goes on until the well fills; the lines you clear go on the board. A CLAIM GAME is thirty lines, every five proven with work; win it to claim a membership."
+                            ? "Clear lines as the pieces fall. ENDLESS goes on until the well fills; the lines you clear go on the board. A CLAIM GAME is " + root.linesWord(root.claimGoal) + ", every " + (root.claimChunk === 1 ? "line" : root.claimChunk + " lines") + " proven with work; win it to claim a membership."
                             : (root.fr ? (root.fr.lines + (root.fr.lines === 1 ? " line" : " lines") + " in "
                                           + Math.floor(root.fr.seconds / 60) + ":" + ("0" + (Math.floor(root.fr.seconds) % 60)).slice(-2)
-                                          + (root.endless ? "" : " · " + root.fr.chunks + " of 6 proofs")) : "")
+                                          + (root.endless ? "" : " · " + root.fr.chunks + " of " + Math.ceil(root.fr.goal / Math.max(1, root.fr.chunk)) + " proofs")) : "")
                 }
                 Text {
                     width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
@@ -400,7 +415,7 @@ Item {
                     spacing: 8
                     visible: !root.paused && (root.screen === "start" || root.screen === "scored" || root.screen === "over" || root.screen === "won")
                     LogosButton { width: parent.width; text: root.screen === "start" ? "Play endless" : "Play endless again"; onClicked: root.startGame(true) }
-                    LogosButton { width: parent.width; text: "Claim game (30 lines)"; onClicked: root.startGame(false) }
+                    LogosButton { width: parent.width; text: "Claim game (" + root.linesWord(root.claimGoal) + ")"; onClicked: root.startGame(false) }
                     Text {
                         width: parent.width; horizontalAlignment: Text.AlignHCenter; color: root.cFaint; font.pixelSize: 11
                         text: "Enter plays endless"
