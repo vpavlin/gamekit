@@ -492,7 +492,7 @@ Item {
                     text: !root.claimable ? "This was a practice game (not seeded from public randomness), so it can't be claimed."
                         : c.state === "" ? "Claim your <b>RLN membership</b>: the gifter replays your game, checks every proof of work and registers your node, free."
                         : c.state === "asking" ? "Asking the gifter… it replays your game and checks your proofs, then registers your node's RLN identity. Keep this screen open: a new game stops the claim."
-                        : c.state === "pending" ? "The gifter has registered you. Waiting for the chain to confirm it and your node to see it: this can take several minutes."
+                        : c.state === "pending" ? "Requested: waiting for the membership to go active and your node to see it. This can take several minutes."
                         : c.state === "active" ? "Your <b>RLN membership</b> is active. Restart Basecamp to start using it: a running Logos Delivery node can't switch it on."
                         : (res.message || res.error || "The claim failed.")
                 }
