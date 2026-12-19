@@ -459,7 +459,8 @@ Item {
                 }
                 Text {
                     width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
-                    color: root.cBad; font.pixelSize: 13
+                    // on the start screen a message is an error; after a game it says how it ended (not an error)
+                    color: root.screen === "start" ? root.cBad : root.cSub; font.pixelSize: 13
                     text: root.message; visible: root.message !== "" && root.screen !== "play"
                 }
 
@@ -484,8 +485,9 @@ Item {
                         width: parent.width
                         text: root.posted.state === "posting" ? "Posting…"
                               : root.posted.state === "done" ? "Posted to the board"
-                              : ("Post " + (root.fr ? root.fr.points : 0) + " points as " + (nameField.text.trim() || "anonymous"))
-                        enabled: root.checkedWin && root.postable && root.posted.state !== "posting" && root.posted.state !== "done"
+                              : !(root.fr && root.fr.points > 0) ? "No points to post"
+                              : ("Post " + root.fr.points + " points as " + (nameField.text.trim() || "anonymous"))
+                        enabled: root.checkedWin && root.postable && !!(root.fr && root.fr.points > 0) && root.posted.state !== "posting" && root.posted.state !== "done"
                         variant: enabled ? LogosButton.Variant.Primary : LogosButton.Variant.Secondary
                         onClicked: { root.publishScore(); root.forceActiveFocus() }
                     }
