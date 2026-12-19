@@ -312,9 +312,15 @@ Item {
             visible: shell.paused
             color: "#a0000000"
             z: 100
-            Column {
+            Rectangle {   // a card behind the words, so they don't run over the picture
                 anchors.centerIn: parent
-                width: Math.min(parent.width - 40, 420)
+                width: pauseCol.width + 48; height: pauseCol.height + 40
+                radius: 12; color: shell.cBg; border.color: shell.cFaint
+            }
+            Column {
+                id: pauseCol
+                anchors.centerIn: parent
+                width: Math.min(parent.width - 88, 420)
                 spacing: 10
                 Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: shell.confirmQuit ? "Give up this game?" : "Paused (P)"; color: shell.cText; font.pixelSize: 24; wrapMode: Text.Wrap }
                 Text {
@@ -374,7 +380,7 @@ Item {
                 Item { height: 8 }
                 Text {
                     text: shell.fr && shell.fr.won ? (shell.check.state === "done" ? (shell.checkedWin ? shell.wonText(shell.fr) + ", and the game checks out." : shell.wonText(shell.fr) + ", but the check failed: " + (shell.check.result ? shell.check.result.reason : "?")) : "You won! Checking the game…") : shell.message
-                    color: shell.fr && shell.fr.won ? shell.cOk : shell.cBad; font.pixelSize: 16; font.bold: true; wrapMode: Text.Wrap; Layout.fillWidth: true
+                    color: shell.fr && shell.fr.won ? (shell.check.state === "done" && !shell.checkedWin ? shell.cBad : shell.cOk) : shell.cText; font.pixelSize: 16; font.bold: true; wrapMode: Text.Wrap; Layout.fillWidth: true
                 }
                 Text {
                     visible: shell.checkedWin && !(shell.info && shell.info.claimable)
