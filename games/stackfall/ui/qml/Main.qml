@@ -111,14 +111,15 @@ Item {
     property int claimChunk: 5
     function pollParams() {
         callVia("snapshot", [], function (raw) {
-            var r = null
-            try { r = JSON.parse(raw) } catch (e) { return }
+            const r = root.parse(raw)
             if (r && r.params) {
                 if (r.params.goal > 0) root.claimGoal = r.params.goal
                 if (r.params.chunk > 0) root.claimChunk = r.params.chunk
             }
         })
     }
+    readonly property int proofsNeeded: root.fr && root.fr.goal > 0
+        ? Math.ceil(root.fr.goal / Math.max(1, root.fr.chunk)) : Math.ceil(root.claimGoal / Math.max(1, root.claimChunk))
     function linesWord(n) { return n + (n === 1 ? " line" : " lines") }
     property var scores: ({})
     property string nickname: ""
@@ -506,12 +507,12 @@ Item {
                 spacing: 6
                 width: parent.width
                 visible: root.fr !== null
-                Text { text: root.endless ? "PROOF OF WORK (backs your score)" : "PROOF OF WORK (6 needed to claim)"; color: root.cFaint; font.pixelSize: 11 }
+                Text { text: root.endless ? "PROOF OF WORK (backs your score)" : "PROOF OF WORK (" + root.proofsNeeded + " needed to claim)"; color: root.cFaint; font.pixelSize: 11 }
                 Row {
                     spacing: 6
                     visible: !root.endless
                     Repeater {
-                        model: 6
+                        model: Math.min(root.proofsNeeded, 16)   // a box per proof (a very long claim shows the first 16)
                         Rectangle {
                             width: 20; height: 20; radius: 4
                             color: root.fr && index < root.fr.chunks ? root.cOk
