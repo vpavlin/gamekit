@@ -1073,18 +1073,18 @@
       },
       "locked": {
         "dir": "games/grassroots/core",
-        "lastModified": 1796233304,
-        "narHash": "sha256-VdKEAB2G0bX69rYEjY01wbdbSvgCn0J+/lvFFBnRpMY=",
+        "lastModified": 1797679232,
+        "narHash": "sha256-81Iwnq/LDwIMXEUJhnAYrJRAFAIVNAAfToxzmUyFWqA=",
         "owner": "vpavlin",
         "repo": "gamekit",
-        "rev": "b52a3c8c52aecba6acb38fddfcb68e4a8dc23d21",
+        "rev": "9f90e47ae07f476f10514c419c3e5e9d4e7dc06b",
         "type": "github"
       },
       "original": {
         "dir": "games/grassroots/core",
         "owner": "vpavlin",
         "repo": "gamekit",
-        "rev": "b52a3c8c52aecba6acb38fddfcb68e4a8dc23d21",
+        "rev": "9f90e47ae07f476f10514c419c3e5e9d4e7dc06b",
         "type": "github"
       }
     },

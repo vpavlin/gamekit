@@ -3,7 +3,7 @@
 //  - the start screen (icon, title, blurb, Play / Practice), the end screen (the check, the claim);
 //  - the frame loop: about 30 frames a second while playing, at most two calls in flight, every
 //    core call logos.callModuleAsync (never a blocking call in a view);
-//  - P pause, Esc give up, Enter start; the game's own keys go to keyFn;
+//  - P pause, Esc give up (a second Esc confirms), Enter start (not while a win waits to be claimed); the game's own keys go to keyFn;
 //  - the side panel: the game's lines (panel), proofs of work, how big the claim has grown;
 //  - the leaderboard (games with scores): the board, the player's name, Post score after a win;
 //  - after a checked win: Claim RLN membership (claim / claimStatus).
@@ -62,6 +62,11 @@ Item {
     property var info: null
     property var fr: null
     property bool paused: false
+    property bool confirmQuit: false   // Esc was pressed once: the game is paused, asking whether to give up
+    readonly property bool claimable: !!(shell.info && shell.info.claimable)
+    readonly property bool claimBusy: shell.claimSt.state === "asking" || shell.claimSt.state === "pending"
+    // A checked, claimable win whose membership isn't claimed yet: Enter must not throw it away.
+    readonly property bool claimWaiting: shell.checkedWin && shell.claimable && (!shell.claimSt.state || shell.claimSt.state === "failed")
     property int frameNo: 0
     property int inFlight: 0
     property int seq: 0
@@ -234,7 +239,7 @@ Item {
 
     function start(practice) {
         shell.forceActiveFocus()
-        shell.screen = "starting"; shell.message = ""; shell.fr = null; shell.paused = false; shell.posted = ""; shell.postedNick = ""; shell.claimSt = { state: "" }
+        shell.screen = "starting"; shell.message = ""; shell.fr = null; shell.paused = false; shell.confirmQuit = false; shell.posted = ""; shell.postedNick = ""; shell.claimSt = { state: "" }
         if (shell.nickEdit !== shell.savedNick) shell.saveNick()   // typed, Save not pressed
         call("newGame", [practice ? "{\"practice\":true}" : "{}"], function (raw) {
             const r = shell.parse(raw)
@@ -248,7 +253,8 @@ Item {
         })
     }
     function giveUp() {
-        if (!shell.info || shell.screen !== "play") return
+        // A game that is over (a win waiting for its check) is not given up: that would throw the win away.
+        if (!shell.info || shell.screen !== "play" || (shell.fr && shell.fr.over)) return
         call("abandon", [shell.info.gameId], null)
         shell.screen = "over"; shell.message = "You gave up."
     }
@@ -272,7 +278,7 @@ Item {
     }
     Timer {
         interval: 33; repeat: true
-        running: (shell.screen === "play" || (shell.screen === "over" && shell.fr && shell.fr.won && shell.check.state !== "done")) && !shell.paused && shell.activeNow
+        running: (shell.screen === "play" || (shell.screen === "over" && shell.fr && shell.fr.won && shell.check.state !== "done")) && (!shell.paused || (shell.fr && shell.fr.over)) && shell.activeNow
         onTriggered: shell.tick()
     }
 
@@ -280,9 +286,13 @@ Item {
         if (e.isAutoRepeat) { e.accepted = true; return }
         const k = e.key
         if (shell.keyFn(e, true)) {}
-        else if (k === Qt.Key_P && shell.screen === "play") shell.paused = !shell.paused
-        else if (k === Qt.Key_Escape) shell.giveUp()
-        else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && (shell.screen === "start" || shell.screen === "over")) shell.start(false)
+        else if (k === Qt.Key_P && shell.screen === "play" && !(shell.fr && shell.fr.over)) { shell.paused = !shell.paused; shell.confirmQuit = false }
+        else if (k === Qt.Key_Escape && shell.screen === "play" && !(shell.fr && shell.fr.over)) {
+            // One stray Esc must not throw a game away: the first pauses and asks, the second gives up.
+            if (shell.confirmQuit) { shell.confirmQuit = false; shell.paused = false; shell.giveUp() }
+            else { shell.paused = true; shell.confirmQuit = true }
+        }
+        else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && (shell.screen === "start" || (shell.screen === "over" && !shell.claimBusy && !shell.claimWaiting))) shell.start(false)
         else return
         e.accepted = true
     }
@@ -302,7 +312,18 @@ Item {
             visible: shell.paused
             color: "#a0000000"
             z: 100
-            Text { anchors.centerIn: parent; text: "Paused (P)"; color: shell.cText; font.pixelSize: 24 }
+            Column {
+                anchors.centerIn: parent
+                width: Math.min(parent.width - 40, 420)
+                spacing: 10
+                Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: shell.confirmQuit ? "Give up this game?" : "Paused (P)"; color: shell.cText; font.pixelSize: 24; wrapMode: Text.Wrap }
+                Text {
+                    visible: shell.confirmQuit
+                    width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
+                    text: "This game ends here and can't be claimed. Esc again to give up, P to keep playing."
+                    color: shell.cSub; font.pixelSize: 14
+                }
+            }
         }
     }
 
@@ -368,6 +389,7 @@ Item {
                     LogosButton {
                         text: shell.claimSt.state === "active" ? "Membership active" : shell.claimSt.state === "asking" || shell.claimSt.state === "pending" ? "Claiming…" : "Claim RLN membership"
                         enabled: shell.claimSt.state === "" || shell.claimSt.state === "failed" || shell.claimSt.state === undefined
+                        variant: enabled ? LogosButton.Variant.Primary : LogosButton.Variant.Secondary
                         onClicked: shell.claimMembership()
                     }
                 }
@@ -375,7 +397,7 @@ Item {
                     visible: shell.checkedWin && !!(shell.info && shell.info.claimable)
                     text: ({ "": "A win can claim an RLN membership: the right to send on Logos Delivery, free, paid for by the game's gifter.",
                              asking: "Asking the gifter: it replays your game and checks its proofs, then registers a membership on the LEZ testnet. This takes a minute or two.",
-                             pending: "Registered: waiting for the chain to confirm it.",
+                             pending: "Requested: waiting for the membership to go active. This can take several minutes.",
                              active: "Your membership is active. Restart Basecamp to start using it: a running Logos Delivery node can't switch it on.",
                              failed: "The claim didn't go through: " + (shell.claimSt.message || "?") })[shell.claimSt.state || ""] || ""
                     color: shell.claimSt.state === "failed" ? shell.cBad : shell.claimSt.state === "active" ? shell.cOk : shell.cSub
@@ -397,6 +419,7 @@ Item {
                         readonly property bool renamed: shell.posted === "posted" && shell.nickEdit.trim() !== shell.postedNick
                         text: shell.posted === "posting" ? "Posting…" : renamed ? "Post new name" : shell.posted === "posted" ? "Score posted" : "Post score"
                         enabled: shell.posted !== "posting" && (shell.posted !== "posted" || renamed) && !!(shell.info && shell.info.claimable)
+                        variant: enabled && !shell.claimWaiting ? LogosButton.Variant.Primary : LogosButton.Variant.Secondary
                         onClicked: { shell.postScore(); shell.forceActiveFocus() }
                     }
                     Text { text: shell.info && shell.info.claimable ? "as " + (shell.nickEdit.trim() || "anonymous") : "Practice games can't be posted."; color: shell.cFaint; font.pixelSize: 12; elide: Text.ElideRight; Layout.fillWidth: true }
@@ -406,7 +429,17 @@ Item {
                     text: "Not posted: " + shell.posted
                     color: shell.cBad; font.pixelSize: 12; wrapMode: Text.Wrap; Layout.fillWidth: true
                 }
-                LogosButton { text: "Play again"; onClicked: shell.start(false) }
+                LogosButton {
+                    text: "Play again"
+                    // The main action once nothing is left to claim or post.
+                    variant: !shell.claimWaiting && !(postButton.visible && postButton.enabled) ? LogosButton.Variant.Primary : LogosButton.Variant.Secondary
+                    onClicked: shell.start(false)
+                }
+                Text {
+                    visible: shell.claimWaiting || shell.claimBusy
+                    text: shell.claimBusy ? "Keep this screen until the claim is through: Enter won't start a new game meanwhile." : "Enter starts a new game once you've claimed (or use Play again)."
+                    color: shell.cFaint; font.pixelSize: 12; wrapMode: Text.Wrap; Layout.fillWidth: true
+                }
                 Item { height: 8 }
                 BoardList { visible: shell.hasBoard; Layout.fillWidth: true; rows: 10 }
             }
@@ -426,8 +459,8 @@ Item {
         RowLayout {
             Layout.alignment: Qt.AlignHCenter
             spacing: 12
-            LogosButton { text: shell.screen === "starting" ? "Starting…" : "Play"; enabled: shell.screen === "start"; onClicked: shell.start(false) }
             LogosButton { text: "Practice"; enabled: shell.screen === "start"; onClicked: shell.start(true) }
+            LogosButton { text: shell.screen === "starting" ? "Starting…" : "Play"; enabled: shell.screen === "start"; variant: LogosButton.Variant.Primary; onClicked: shell.start(false) }
         }
         Text { text: shell.message; visible: shell.message !== ""; color: shell.cBad; font.pixelSize: 13; wrapMode: Text.Wrap; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
         ColumnLayout {

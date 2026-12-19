@@ -112,6 +112,12 @@ struct DeliveryNode::Impl {
     std::deque<std::string> log;
     std::map<std::string, std::string> outcomes;       // Delivery's id -> what became of it
     std::deque<std::string> outcomeOrder;
+    // The ids of what this app sent. Delivery tells every app about every message it sends, so
+    // another app's failures must not light up this one's health (they are only remembered, in
+    // case send() hasn't returned the id yet).
+    std::set<std::string> mine;
+    std::deque<std::string> mineOrder;
+    void sendResult(const std::string& o) { sendError = o == "sent" ? "" : o; sendErrorAt = steadyMs(); }
     std::shared_ptr<logos::LpClient> calls;            // for send() and history(); replaced with the node
 
     // ── the worker's
@@ -163,8 +169,7 @@ struct DeliveryNode::Impl {
         std::string& cur = outcomes[id];
         if (cur == "sent") return;          // once it's on the network, "no Store node confirmed it" changes nothing here
         cur = o;
-        sendError = o == "sent" ? "" : o;
-        sendErrorAt = steadyMs();
+        if (mine.count(id)) sendResult(o);
     }
 
     // A call from the worker. Any answer, even a refusal, says Delivery is alive.
@@ -472,7 +477,19 @@ bool DeliveryNode::send(const std::string& topic, const std::vector<unsigned cha
     const json r = c->invoke("send", json::array({topic, json{{"_bytes", toBase64(bytes)}}}), &err, 30000);
     const bool good = ok(r, why);
     if (!good && (why.empty() || why == "no answer") && !err.message.empty()) why = err.message;
-    if (good) { const json v = parseReply(r); why = v.is_object() && v.contains("value") && v["value"].is_string() ? v["value"].get<std::string>() : v.is_string() ? v.get<std::string>() : std::string(); }
+    if (good) {
+        const json v = parseReply(r);
+        why = v.is_object() && v.contains("value") && v["value"].is_string() ? v["value"].get<std::string>() : v.is_string() ? v.get<std::string>() : std::string();
+        if (!why.empty()) {
+            std::lock_guard<std::mutex> l(d->m);
+            if (d->mine.insert(why).second) {
+                d->mineOrder.push_back(why);
+                if (d->mineOrder.size() > 400) { d->mine.erase(d->mineOrder.front()); d->mineOrder.pop_front(); }
+            }
+            auto it = d->outcomes.find(why);   // its outcome came before the id did
+            if (it != d->outcomes.end()) d->sendResult(it->second);
+        }
+    }
     else { std::lock_guard<std::mutex> l(d->m); d->sendError = why; d->sendErrorAt = steadyMs(); }
     return good;
 }
@@ -507,7 +524,9 @@ std::string DeliveryNode::outcome(const std::string& id) {
         d->proofTrouble = trouble;
     }
     std::lock_guard<std::mutex> l(d->m);
-    std::string& o = d->outcomes[id];
+    auto it = d->outcomes.find(id);       // it may have aged out meanwhile: don't make it up again
+    if (it == d->outcomes.end()) return "";
+    std::string& o = it->second;
     if (o != "sent" && o.find(" | RLN ") == std::string::npos)
         o += " | RLN " + (d->rlnState.empty() ? std::string("unknown") : d->rlnState == "Disabled" ? std::string("is off") : d->proofTrouble.empty() ? std::string("proofs work here") : d->proofTrouble);
     return o;
