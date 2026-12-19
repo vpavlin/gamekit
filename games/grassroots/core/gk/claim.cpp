@@ -219,6 +219,9 @@ json ClaimCaps::apply(json verdict, const GifterConfig& cfg, int64_t now) {
     const Allowed* a = nullptr;
     for (const auto& g : cfg.games) if (g.game == game) a = &g;
     std::lock_guard<std::mutex> l(m);
+    // The same won game sent again (a retry after a lost answer) passes without using up the caps.
+    const std::string key = game + "/" + verdict.value("nullifier", std::string());
+    if (counted.count(key)) return verdict;
     auto& q = accepted[game];
     q.erase(std::remove_if(q.begin(), q.end(), [&](int64_t t) { return now - t > 3600 * 1000; }), q.end());
     if (a && a->perHour > 0 && (int64_t)q.size() >= a->perHour)
@@ -227,6 +230,7 @@ json ClaimCaps::apply(json verdict, const GifterConfig& cfg, int64_t now) {
         return {{"ok", false}, {"reason", "this gifter has given all its " + game + " memberships"}};
     q.push_back(now);
     total[game]++;
+    counted.insert(key);
     return verdict;
 }
 

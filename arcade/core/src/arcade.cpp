@@ -66,6 +66,7 @@ Arcade::~Arcade() {
     if (worker_.joinable()) worker_.join();
     std::lock_guard<std::mutex> l(m_);
     boards_.clear();
+    boardKeys_.clear();
 }
 
 std::string Arcade::dir() const {
@@ -105,7 +106,14 @@ void Arcade::startBoards() {
     });
     for (const auto& g : index_.value("games", json::array())) {
         const std::string id = g.value("id", std::string());
-        if (id.empty() || boards_.count(id) || !cfg_.transport) continue;
+        if (id.empty() || !cfg_.transport) continue;
+        // A board checks scores against the directory's rules for its game: when a new directory changes
+        // them (a new rules version, a verifier, the score), the board is made again, or it would keep
+        // refusing the new version's scores until a restart.
+        const std::string key = g.value("rules", json::array()).dump() + g.value("score", json::object()).dump();
+        if (boards_.count(id) && boardKeys_[id] == key) continue;
+        boards_.erase(id);   // the old one stops (and saves) before the new one reads the same directory
+        boardKeys_[id] = key;
         const json rules = g.value("rules", json::array());
         gk::VerifierStore* store = store_.get();
         auto verify = [id, rules, store, lookup](const json& msg) -> json {

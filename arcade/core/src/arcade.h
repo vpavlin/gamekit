@@ -72,6 +72,7 @@ private:
     std::string source_;
     int64_t fetchedMs_ = 0;
     std::map<std::string, std::unique_ptr<gk::Board>> boards_;
+    std::map<std::string, std::string> boardKeys_;   // game id -> the rules and score its board was made with
     std::unique_ptr<gk::VerifierStore> store_;
     std::unique_ptr<Lobby> lobby_;
     std::mutex lobbyMu_;

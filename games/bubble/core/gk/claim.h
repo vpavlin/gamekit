@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <set>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -90,6 +91,7 @@ struct ClaimCaps {
     std::mutex m;
     std::map<std::string, std::vector<int64_t>> accepted;   // per game: when claims were accepted
     std::map<std::string, int64_t> total;
+    std::set<std::string> counted;   // game + nullifier of each claim already counted: a retry is not a new one
     nlohmann::json apply(nlohmann::json verdict, const GifterConfig& cfg, int64_t nowMs);
 };
 
