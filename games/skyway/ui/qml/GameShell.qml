@@ -248,7 +248,8 @@ Item {
         })
     }
     function giveUp() {
-        if (!shell.info || shell.screen !== "play") return
+        // A game that is over (a win waiting for its check) is not given up: that would throw the win away.
+        if (!shell.info || shell.screen !== "play" || (shell.fr && shell.fr.over)) return
         call("abandon", [shell.info.gameId], null)
         shell.screen = "over"; shell.message = "You gave up."
     }
@@ -272,7 +273,7 @@ Item {
     }
     Timer {
         interval: 33; repeat: true
-        running: (shell.screen === "play" || (shell.screen === "over" && shell.fr && shell.fr.won && shell.check.state !== "done")) && !shell.paused && shell.activeNow
+        running: (shell.screen === "play" || (shell.screen === "over" && shell.fr && shell.fr.won && shell.check.state !== "done")) && (!shell.paused || (shell.fr && shell.fr.over)) && shell.activeNow
         onTriggered: shell.tick()
     }
 
@@ -280,7 +281,7 @@ Item {
         if (e.isAutoRepeat) { e.accepted = true; return }
         const k = e.key
         if (shell.keyFn(e, true)) {}
-        else if (k === Qt.Key_P && shell.screen === "play") shell.paused = !shell.paused
+        else if (k === Qt.Key_P && shell.screen === "play" && !(shell.fr && shell.fr.over)) shell.paused = !shell.paused
         else if (k === Qt.Key_Escape) shell.giveUp()
         else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && (shell.screen === "start" || shell.screen === "over")) shell.start(false)
         else return

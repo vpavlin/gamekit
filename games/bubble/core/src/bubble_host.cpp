@@ -23,6 +23,7 @@ struct View {
     int64_t scaleMs = 0;
     int input = -1;
     int64_t inputMs = 0;
+    int64_t tick = -1;   // the last picture's tick: a smaller one is a new game
 };
 
 // Two headings this close (of 64) are the same for the record: keeps a claim's record small
@@ -89,6 +90,10 @@ std::unique_ptr<gk::Host> makeHost(std::function<std::string()> dataDir, std::fu
         const double target = std::min(1.4, h / (700.0 + 7.0 * (double)radius(mm) / kU));
         const int64_t now = monoMs();
         std::lock_guard<std::mutex> l(v->m);
+        // A new game starts standing still: forget the last game's heading, or the turn filter
+        // above would hold back the first small steer of this one.
+        if (gm.tick() < v->tick) { v->input = -1; v->inputMs = 0; }
+        v->tick = gm.tick();
         if (v->scale <= 0 || now - v->scaleMs > 2000) v->scale = target;
         else v->scale += (target - v->scale) * (1.0 - std::exp(-(double)(now - v->scaleMs) / 400.0));
         v->scaleMs = now;

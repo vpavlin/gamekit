@@ -2,7 +2,7 @@
   "name": "skyway_core",
   "display_name": "Skyway Core",
   "icon": "icon.png",
-  "version": "0.5.5",
+  "version": "0.5.6",
   "type": "core",
   "interface": "universal",
   "category": "games",

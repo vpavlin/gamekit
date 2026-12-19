@@ -2,7 +2,7 @@
   "name": "grassroots_core",
   "display_name": "Grassroots Core",
   "icon": "icon.png",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "type": "core",
   "interface": "universal",
   "category": "games",

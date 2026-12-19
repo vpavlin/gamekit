@@ -56,7 +56,14 @@ void Session::stop() {
 void Session::touch(int input) {
     std::lock_guard<std::mutex> l(m_);
     lastTouchMs_ = monoMs();
-    if (input >= 0 && !game_->over()) input_ = input;
+    if (input < 0 || game_->over()) return;
+    // Each change of input lasts at least one tick: a view that sends a press and its release
+    // between two ticks (a quick tap, or frames that bunch up) must not lose the press. Changes
+    // wait in order; a full queue keeps only the newest level, as before.
+    const int last = pending_.empty() ? input_ : pending_.back();
+    if (input == last) return;
+    if (pending_.size() >= kPendingMax) pending_.back() = input;
+    else pending_.push_back(input);
 }
 
 void Session::read(const std::function<void(const Game&)>& f) {
@@ -111,6 +118,7 @@ void Session::tickLocked() {
         ds.push_back(j.chunk);
     }
     const int64_t t = game_->tick();
+    if (!pending_.empty()) { input_ = pending_.front(); pending_.pop_front(); }
     const int in = input_;
     rec_.add(t, in, dig);
     const std::string err = game_->step(in, ds);

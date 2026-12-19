@@ -2,7 +2,7 @@
   "name": "skyway",
   "display_name": "Skyway",
   "icon": "icon.png",
-  "version": "0.5.5",
+  "version": "0.5.6",
   "type": "ui_qml",
   "category": "games",
   "description": "An 8-bit stunt racer on a raised road made from the game seed: crests, ramps over gaps, narrow bridges without rails, boosters and obstacles that teach good and bad privacy practice. Every relay gate stamps your run, proven with proof of work, a leaderboard checked by replay; a win can claim an RLN membership. Built on gamekit, the Logos game SDK",
