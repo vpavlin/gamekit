@@ -1,0 +1,43 @@
+{
+  "name": "basecamp_battleship_core",
+  "display_name": "Basecamp Battleship Core",
+  "icon": "icon.png",
+  "version": "0.3.3",
+  "type": "core",
+  "interface": "universal",
+  "category": "games",
+  "description": "Basecamp Battleship — turn-based two-player battleship over Logos Delivery, on the gamekit multiplayer layer (gk::mp). Five ships of different shapes (an L of 5 cells, a T of 4, a straight 3, a corner 3 and a domino 2) hide on a 10x10 grid behind one Merkle root of 100 per-cell commitments. A shot is proven hit or miss by opening one cell, and at 17 hits both seats reveal and the destroyed side loses. Missing or invalid reveal loses. No server, no referee",
+  "main": "basecamp_battleship_core_plugin",
+  "dependencies": [
+    {
+      "name": "delivery_module",
+      "version": ">=0.4.0"
+    }
+  ],
+  "nix": {
+    "packages": {
+      "build": [
+        "libsodium",
+        "curl"
+      ],
+      "runtime": [
+        "libsodium",
+        "curl"
+      ]
+    },
+    "external_libraries": [],
+    "cmake": {
+      "find_packages": [],
+      "extra_sources": [],
+      "extra_include_dirs": [
+        "src",
+        "gk",
+        "mp"
+      ],
+      "extra_link_libraries": []
+    }
+  },
+  "optional_dependencies": [
+    "rln_module"
+  ]
+}
