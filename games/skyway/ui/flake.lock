@@ -103482,18 +103482,18 @@
       },
       "locked": {
         "dir": "games/skyway/core",
-        "lastModified": 1796233304,
-        "narHash": "sha256-VdKEAB2G0bX69rYEjY01wbdbSvgCn0J+/lvFFBnRpMY=",
+        "lastModified": 1797678312,
+        "narHash": "sha256-CVFAAY4kdv5bZprMP3mrelfV1M17OrLOZj5aVwqjyDE=",
         "owner": "vpavlin",
         "repo": "gamekit",
-        "rev": "b52a3c8c52aecba6acb38fddfcb68e4a8dc23d21",
+        "rev": "3dcd226311815b8cf6912a3c2ed5c91927967115",
         "type": "github"
       },
       "original": {
         "dir": "games/skyway/core",
         "owner": "vpavlin",
         "repo": "gamekit",
-        "rev": "b52a3c8c52aecba6acb38fddfcb68e4a8dc23d21",
+        "rev": "3dcd226311815b8cf6912a3c2ed5c91927967115",
         "type": "github"
       }
     },
