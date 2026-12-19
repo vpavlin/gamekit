@@ -505,7 +505,7 @@ Item {
                     color: root.cSub; font.pixelSize: 13
                     visible: root.screen === "won" && root.claim.state !== ""
                     text: ({ asking: "Asking the gifter: it replays your game and checks its proofs, then registers a membership. This takes a minute or two.",
-                             pending: "Registered: waiting for the chain to confirm it.",
+                             pending: "Requested: waiting for the membership to go active. This can take several minutes.",
                              active: "Your membership is active. Restart Basecamp to start using it.",
                              failed: "The claim didn't go through: " + ((root.claim.result && (root.claim.result.message || root.claim.result.error)) || "unknown error") })[root.claim.state] || ""
                 }
