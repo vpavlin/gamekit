@@ -7,6 +7,7 @@
 // After the game ends, the session checks it the way the gifter will (replay + proofs).
 #include <atomic>
 #include <condition_variable>
+#include <deque>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -81,7 +82,9 @@ private:
 
     std::mutex m_;
     std::condition_variable cv_;
-    int input_ = -1;
+    int input_ = -1;                 // the input of the last tick
+    std::deque<int> pending_;        // input changes not yet given a tick of their own (touch())
+    static constexpr size_t kPendingMax = 8;
     int64_t lastTouchMs_ = 0;
     std::vector<Job> jobs_;
     std::string checkState_;
