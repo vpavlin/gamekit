@@ -2,7 +2,7 @@
   "name": "arcade_core",
   "display_name": "Logos Arcade Core",
   "icon": "icon.png",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "type": "core",
   "interface": "universal",
   "category": "games",
