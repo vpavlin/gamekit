@@ -75,6 +75,9 @@ Item {
            ? "Not posted: this Basecamp has no Logos Delivery module to carry scores."
            : (root.boardStatus.indexOf("error") === 0 ? ("Not posted yet: the board isn't connected (" + root.boardStatus.substring(7) + ")") : ""))
     property bool paused: false
+    property bool confirmQuit: false   // Esc once in a claim game: paused, asking whether to give up
+    // A won claim game whose membership isn't claimed yet: Enter must not start a new game over it.
+    readonly property bool claimWaiting: root.screen === "won" && !root.endless && root.claimable && root.claim.state !== "active"
     property var scores: ({})
     property string nickname: ""
     property bool nameLoaded: false
@@ -100,7 +103,7 @@ Item {
         root.endless = !!endless
         root.forceActiveFocus()
         root.screen = "starting"; root.message = ""; root.fr = null; root.info = null
-        root.claim = { state: "", result: null }; root.posted = { state: "", result: null }; root.paused = false
+        root.claim = { state: "", result: null }; root.posted = { state: "", result: null }; root.paused = false; root.confirmQuit = false
         root.checkedWin = false
         root.clearKeys(); root.giveUpHeld = false
         callVia("newGame", [root.endless ? "{\"scored\":true}" : "{}"], function (raw) {
@@ -219,10 +222,16 @@ Item {
 
     Keys.onPressed: function (e) {
         if (e.isAutoRepeat) { e.accepted = true; return }        // the view holds the key; the core repeats it
-        if (e.key === Qt.Key_Escape) { root.endGame(); e.accepted = true; return }
-        if (e.key === Qt.Key_P) { root.togglePause(); e.accepted = true; return }
+        if (e.key === Qt.Key_Escape) {
+            // Endless: Esc ends the run and its points are the score. A claim game asks first: one stray
+            // Esc must not throw a game and its proofs away.
+            if (root.screen === "play" && !root.endless && !root.confirmQuit) { if (!root.paused) root.togglePause(); root.confirmQuit = true }
+            else { root.confirmQuit = false; root.paused = false; root.endGame() }
+            e.accepted = true; return
+        }
+        if (e.key === Qt.Key_P) { root.confirmQuit = false; root.togglePause(); e.accepted = true; return }
         if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && root.screen !== "play" && root.screen !== "starting"
-                && root.screen !== "checking") { root.startGame(true); e.accepted = true; return }
+                && root.screen !== "checking" && !root.claimWaiting) { root.startGame(true); e.accepted = true; return }
         if (root.screen !== "play" || root.paused) return
         if (e.key === Qt.Key_Left || e.key === Qt.Key_A) root.keyL = true
         else if (e.key === Qt.Key_Right || e.key === Qt.Key_D) root.keyR = true
@@ -372,15 +381,25 @@ Item {
                             ctx.arc(0, -15, 3.5, 0, 2 * Math.PI)
                             ctx.fill()
                         }
-                        ctx.strokeStyle = root.cText
+                        ctx.strokeStyle = root.cAccent   // yours: the one coral thing on the field
                         ctx.fillStyle = root.cBg
-                        ctx.lineWidth = 2
+                        ctx.lineWidth = 2.5
                         ctx.beginPath()
                         ctx.moveTo(0, -12); ctx.lineTo(-8, 9); ctx.lineTo(0, 4.5); ctx.lineTo(8, 9)
                         ctx.closePath()
                         ctx.fill(); ctx.stroke()
                         ctx.restore()
                         ctx.globalAlpha = 1
+                        // a fresh ship (start, respawn) wears a ring while it can't be hit: where am I, at a glance
+                        if (ship.invuln > 0) {
+                            ctx.strokeStyle = root.cAccent
+                            ctx.globalAlpha = 0.55
+                            ctx.lineWidth = 1.5
+                            ctx.beginPath()
+                            ctx.arc(px, py, 24 + 4 * Math.sin(f.tick / 4), 0, 2 * Math.PI)
+                            ctx.stroke()
+                            ctx.globalAlpha = 1
+                        }
                     })
                 }
                 ctx.restore()
@@ -419,7 +438,7 @@ Item {
                 Text {
                     width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
                     color: root.cText; font.pixelSize: 26; font.bold: true
-                    text: root.paused && root.screen === "play" ? "Paused"
+                    text: root.paused && root.screen === "play" ? (root.confirmQuit ? "Give up this game?" : "Paused")
                           : root.screen === "won" ? "You made it!"
                           : root.screen === "scored" ? "Game over"
                           : root.screen === "over" ? "Game over"
@@ -429,7 +448,7 @@ Item {
                 Text {
                     width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
                     color: root.cSub; font.pixelSize: 14
-                    text: root.paused && root.screen === "play" ? "P to go on."
+                    text: root.paused && root.screen === "play" ? (root.confirmQuit ? "It ends here and can't be claimed. Esc again to give up, P to keep playing." : "P to go on.")
                           : root.screen === "start" || root.screen === "starting"
                             ? "Break the rocks, dodge the rest. Hold the on-screen buttons or the keyboard: arrows / A D turn, up / W thrusts, space / Z / X fires (fire streams while held). ENDLESS goes on until the last ship is gone; the points you score go on the board. A CLAIM GAME is " + root.claimWaves + " " + root.waveWord(root.claimWaves) + ", every two proven with work; win it to claim a membership."
                             : (root.fr ? (root.fr.points + " points · " + root.fr.waves
@@ -467,6 +486,7 @@ Item {
                               : root.posted.state === "done" ? "Posted to the board"
                               : ("Post " + (root.fr ? root.fr.points : 0) + " points as " + (nameField.text.trim() || "anonymous"))
                         enabled: root.checkedWin && root.postable && root.posted.state !== "posting" && root.posted.state !== "done"
+                        variant: enabled ? LogosButton.Variant.Primary : LogosButton.Variant.Secondary
                         onClicked: { root.publishScore(); root.forceActiveFocus() }
                     }
                     Text {
@@ -484,13 +504,17 @@ Item {
                     width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
                     color: root.cSub; font.pixelSize: 13
                     visible: root.screen === "won" && root.claim.state !== ""
-                    text: "Claim: " + root.claim.state
+                    text: ({ asking: "Asking the gifter: it replays your game and checks its proofs, then registers a membership. This takes a minute or two.",
+                             pending: "Registered: waiting for the chain to confirm it.",
+                             active: "Your membership is active. Restart Basecamp to start using it.",
+                             failed: "The claim didn't go through: " + ((root.claim.result && (root.claim.result.message || root.claim.result.error)) || "unknown error") })[root.claim.state] || ""
                 }
                 LogosButton {
                     width: parent.width
                     text: root.claim.state === "asking" || root.claim.state === "pending" ? "Claiming…" : "Claim RLN membership"
                     visible: root.screen === "won" && !root.endless && root.claimable && root.claim.state !== "active"
                     enabled: !(root.claim.state === "asking" || root.claim.state === "pending")
+                    variant: enabled ? LogosButton.Variant.Primary : LogosButton.Variant.Secondary
                     onClicked: root.claimMembership()
                 }
 
@@ -498,11 +522,16 @@ Item {
                     width: parent.width
                     spacing: 8
                     visible: !root.paused && (root.screen === "start" || root.screen === "scored" || root.screen === "over" || root.screen === "won")
-                    LogosButton { width: parent.width; text: root.screen === "start" ? "Play endless" : "Play endless again"; onClicked: root.startGame(true) }
+                    LogosButton {
+                        width: parent.width; text: root.screen === "start" ? "Play endless" : "Play endless again"
+                        // What Enter does: the main action, unless a claim or a score to post is waiting.
+                        variant: !root.claimWaiting && !(submitButton.visible && submitButton.enabled) ? LogosButton.Variant.Primary : LogosButton.Variant.Secondary
+                        onClicked: root.startGame(true)
+                    }
                     LogosButton { width: parent.width; text: "Claim game (" + root.claimWaves + " " + root.waveWord(root.claimWaves) + ")"; onClicked: root.startGame(false) }
                     Text {
                         width: parent.width; horizontalAlignment: Text.AlignHCenter; color: root.cFaint; font.pixelSize: 11
-                        text: "Enter plays endless"
+                        text: root.claimWaiting ? "Enter plays endless once you've claimed" : "Enter plays endless"
                     }
                 }
             }
