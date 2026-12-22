@@ -31,6 +31,7 @@ public:
         std::string cacheFile;           // "" = none
         std::string listen = "/ip4/0.0.0.0/tcp/0";
         int everyMs = 20000;
+        int hurry = 8;                   // this many lookups one after another before everyMs applies
         int atOnce = 3;                  // overlapping lookups while nothing is found (one takes half a minute)
     };
     static std::vector<std::string> defaultBootstrap();      // "<multiaddr>/p2p/<peer id>"

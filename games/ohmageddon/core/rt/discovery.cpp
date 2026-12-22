@@ -118,7 +118,7 @@ void Discovery::run() {
         }
         if (wallMs() >= next && !stop_) {
             const int hits = look();
-            empty = hits ? 0 : empty + 1; next = wallMs() + (hits ? c_.everyMs * 6 : empty < 8 ? 1000 : c_.everyMs);
+            empty = hits ? 0 : empty + 1; next = wallMs() + (hits ? c_.everyMs * 6 : empty < c_.hurry ? 1000 : c_.everyMs);
         }
         bool d; { std::lock_guard<std::mutex> l(m_); d = dirty_; } if (d) save();
         nap(500);

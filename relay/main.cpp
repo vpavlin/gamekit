@@ -38,6 +38,7 @@ int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IOLBF, 0); std::signal(SIGINT, [](int) { quit = 1; }); std::signal(SIGTERM, [](int) { quit = 1; });
     c.totalBytesPerSec = (int64_t)mbit * 125000; if (!boot.empty()) dc.bootstrap = boot; std::string why; RelayRunner relay;
     if (!find) { if (!relay.start((uint16_t)port, c, why)) { std::fprintf(stderr, "gk-relay: %s\n", why.c_str()); return 1; } std::printf("gk-relay \"%s\" on UDP %d\n", c.name.c_str(), port); }
+    if (!find) { dc.atOnce = 1; dc.everyMs = pub.empty() ? 120000 : 600000; if (!pub.empty()) dc.hurry = 2; }      // looking costs work, and a relay that knows its address is in no hurry to meet others
     std::unique_ptr<Discovery> d; if (ad || find) d = std::make_unique<Discovery>(libp2pNode(!find), dc);
     // A node of our own, to hear from other relays what our address is and whether our port is open.
     auto w = udpWire(0, why); uint8_t seed[32] = {1}; Node n(*w, seed, {}); n.browse("-"); Addr said; if (!pub.empty() && !Addr::parse(pub, said, (uint16_t)port)) { std::fprintf(stderr, "gk-relay: no such address: %s\n", pub.c_str()); return 1; }
