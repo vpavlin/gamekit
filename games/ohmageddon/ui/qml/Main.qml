@@ -9,8 +9,8 @@ RtShell {
     core: "ohmageddon_core"
     title: "Ohmageddon"; tagline: "An electric arena for up to eight. Join a match, or start one."
     entering: "Entering the arena…"; practice: "Practise against bots"; meanwhile: "bots keep you company"
-    keys: [["W A S D", "move"], ["Mouse", "aim"], ["Click", "fire"], ["Right click", "taser"], ["1–4", "weapons"], ["Esc", "menu"]]
-    help: "W A S D move · Space jump · mouse aim · left click fire\nright click or F taser · 1–4, Q or wheel weapon"
+    keys: [["W A S D", "move"], ["Mouse or arrows", "aim"], ["Click or Shift", "fire"], ["Right click or F", "taser"], ["1–4", "weapons"], ["Esc", "menu"]]
+    help: "W A S D move · Space jump · mouse or arrow keys aim\nleft click or Shift fire · right click or F taser · 1–4 or Q weapon"
     columns: ["Zaps", "Outs"]; alone: "blew a fuse"
     verb: function (m) { return ["", "blasted", "railed", "shorted", "tased"][m.w] || "" }
     mouseLook: true; pictureChoice: true; dressesUp: true
@@ -20,21 +20,38 @@ RtShell {
         RtSlide { name: "Mouse speed"; lo: 0.2; hi: 3; value: root.sens; show: root.sens.toFixed(1); onMoved: function (v) { root.sens = Math.round(v * 10) / 10 } onDone: root.save() }
         RtSlide { name: "Field of view"; lo: 70; hi: 120; value: root.fov; show: Math.round(root.fov) + "°"; onMoved: function (v) { root.fov = Math.round(v) } onDone: root.save() }
         RtToggle { name: "Invert mouse"; on: root.invert; onFlipped: { root.invert = !root.invert; root.save() } }
+        RtToggle { name: "Help arrows aim"; on: root.assist; onFlipped: { root.assist = !root.assist; root.save() } }
         RtToggle { name: "Less flashing"; on: root.calm; onFlipped: { root.calm = !root.calm; root.save() } }
     } }
 
     readonly property var weapons: [{ n: "Blaster", c: "#ffd14d" }, { n: "Railgun", c: "#59d9ff" }, { n: "EMP", c: "#a57aff" }, { n: "Taser", c: "#c8ecff" }]
     property int bots: 3
-    property real sens: 1; property real fov: 95; property bool invert: false; property bool calm: false      // calm: less flashing
-    function save() { root.keep({ sens: root.sens, fov: root.fov, invert: root.invert, calm: root.calm }) }
-    onRestored: function (v) { if (v.sens) root.sens = v.sens; if (v.fov) root.fov = v.fov; if (v.invert !== undefined) root.invert = v.invert; if (v.calm !== undefined) root.calm = v.calm }
+    property real sens: 1; property real fov: 95; property bool invert: false; property bool calm: false; property bool assist: true      // calm: less flashing; assist: arrow keys slow down and lean towards somebody in sight
+    function save() { root.keep({ sens: root.sens, fov: root.fov, invert: root.invert, calm: root.calm, assist: root.assist }) }
+    onRestored: function (v) { if (v.sens) root.sens = v.sens; if (v.fov) root.fov = v.fov; if (v.invert !== undefined) root.invert = v.invert; if (v.calm !== undefined) root.calm = v.calm; if (v.assist !== undefined) root.assist = v.assist }
 
     // ---- your hands
     property real yaw: 0; property real pitch: 0
     property int want: 1; property int held: 0; property bool fire: false; property bool zap: false
     onEntered: { root.lookN = -99; root.want = 1 }
-    onReleased: { root.held = 0; root.fire = false; root.zap = false }
+    onReleased: { root.held = 0; root.looks = 0; root.fire = false; root.zap = false }
+    // Aiming with the arrow keys: for a touchpad, or no mouse at all. Slow at first, so a tap is a small step.
+    property int looks: 0; property real since: 0; property real nudged: 0; property real was: 0      // 1 left, 2 right, 4 up, 8 down
+    function lookBit(k) { return k === Qt.Key_Left ? 1 : k === Qt.Key_Right ? 2 : k === Qt.Key_Up ? 4 : k === Qt.Key_Down ? 8 : 0 }
+    onTimeChanged: {
+        const dt = Math.min(0.1, root.time - root.was); root.was = root.time; if (!root.handsOn || !root.f || !root.f.alive || dt <= 0) return
+        if (root.looks) { root.since += dt; root.byKeys = true; root.nudged = 0 } else root.since = 0
+        if (!root.byKeys) return        // somebody with a mouse: hands off their aim
+        const side = (root.looks & 2 ? 1 : 0) - (root.looks & 1 ? 1 : 0), up = (root.looks & 4 ? 1 : 0) - (root.looks & 8 ? 1 : 0), n = root.assist ? root.f.near : undefined
+        let off = 9, tilt = 0; if (n) { off = n[0] - root.yaw; if (off > Math.PI) off -= 2 * Math.PI; if (off < -Math.PI) off += 2 * Math.PI; tilt = n[1] - root.pitch }
+        const quick = Math.min(1, 0.22 + root.since * 2.2) * root.sens * (Math.abs(off) < 0.12 ? 0.45 : 1); let y = root.yaw + side * 3.1 * quick * dt
+        if (Math.abs(off) < 0.2 && side * off >= 0) y += off * Math.min(1, dt * 7)      // lean, but never against the player
+        if (y > Math.PI) y -= 2 * Math.PI; if (y < -Math.PI) y += 2 * Math.PI; root.yaw = y
+        const level = up ? up * 1.6 * quick * dt : Math.abs(off) < 0.26 ? tilt * Math.min(1, dt * 7) : root.assist ? -root.pitch * Math.min(1, dt * 1.5) : 0
+        root.pitch = Math.max(-1.5, Math.min(1.5, root.pitch + level))
+    }
     onTurned: function (dx, dy) {
+        if (root.byKeys) { root.nudged += Math.abs(dx) + Math.abs(dy); if (root.nudged < 40) return; root.byKeys = false }        // a palm on the touchpad isn't aiming
         const k = 0.0021 * root.sens
         let y = root.yaw + dx * k; if (y > Math.PI) y -= 2 * Math.PI; if (y < -Math.PI) y += 2 * Math.PI
         root.yaw = y; root.pitch = Math.max(-1.5, Math.min(1.5, root.pitch - dy * k * (root.invert ? -1 : 1)))
@@ -42,18 +59,19 @@ RtShell {
     onPressed: function (b) { if (b === Qt.LeftButton) root.fire = true; else root.zap = true }
     onLifted: function (b) { if (b === Qt.LeftButton) root.fire = false; else root.zap = false }
     onWheeled: function (way) { root.nextWeapon(way) }
-    function bit(k) { return k === Qt.Key_W || k === Qt.Key_Up ? 1 : k === Qt.Key_S || k === Qt.Key_Down ? 2 : k === Qt.Key_A || k === Qt.Key_Left ? 4 : k === Qt.Key_D || k === Qt.Key_Right ? 8 : k === Qt.Key_Space ? 16 : 0 }
+    function bit(k) { return k === Qt.Key_W ? 1 : k === Qt.Key_S ? 2 : k === Qt.Key_A ? 4 : k === Qt.Key_D ? 8 : k === Qt.Key_Space ? 16 : 0 }
     function pickWeapon(n) { if (!root.f) return; if (!(root.f.own >> n & 1) || root.f.ammo[n - 1] === 0) return; root.want = n }
     function nextWeapon(d) { for (let i = 1; i <= 4; i++) { const n = ((root.want - 1 + d * i) % 4 + 4) % 4 + 1; if (root.f && (root.f.own >> n & 1) && root.f.ammo[n - 1] !== 0) { root.want = n; return } } }
     onKeyDown: function (e) {
-        const b = root.bit(e.key); if (b) { root.held |= b; return }
+        const b = root.bit(e.key), l = root.lookBit(e.key); if (b) { root.held |= b; return } if (l) { if (!e.isAutoRepeat && root.f && root.f.alive) { root.looks |= l; root.byKeys = true; root.nudged = 0; root.yaw += l === 1 ? -0.025 : l === 2 ? 0.025 : 0; root.pitch = Math.max(-1.5, Math.min(1.5, root.pitch + (l === 4 ? 0.02 : l === 8 ? -0.02 : 0))) } return }      // a tap is a step, however short
         if (e.isAutoRepeat) return
         if (e.key >= Qt.Key_1 && e.key <= Qt.Key_4) root.pickWeapon(e.key - Qt.Key_0)
         else if (e.key === Qt.Key_Q) root.nextWeapon(1)
         else if (e.key === Qt.Key_F || e.key === Qt.Key_E) root.zap = true
+        else if (e.key === Qt.Key_Shift) root.fire = true
         else e.accepted = false
     }
-    onKeyUp: function (e) { const b = root.bit(e.key); if (b) root.held &= ~b; else if (e.key === Qt.Key_F || e.key === Qt.Key_E) root.zap = false }
+    onKeyUp: function (e) { const b = root.bit(e.key); if (b) root.held &= ~b; else if (root.lookBit(e.key)) root.looks &= ~root.lookBit(e.key); else if (e.key === Qt.Key_Shift) root.fire = false; else if (e.key === Qt.Key_F || e.key === Qt.Key_E) root.zap = false }
     hands: function (on) {
         return { b: on ? (root.held | (root.fire || root.zap ? 32 : 0)) : 0, w: root.zap && on ? 4 : root.want, y: Math.round(root.yaw * 1e4) / 1e4, p: Math.round(root.pitch * 1e4) / 1e4 }
     }

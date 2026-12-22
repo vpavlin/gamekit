@@ -182,14 +182,19 @@ Input ClientSide::pilot(int64_t now) {
 json ClientSide::frame(int64_t now, int rv) {
     json j; const double t = line_.shown(now); const V3 e = eye(now); j["me"] = me_; j["eye"] = {r3(e.x), r3(e.y), r3(e.z)}; j["alive"] = alive_; j["hp"] = hp_; j["sh"] = shield_; j["w"] = weapon_; j["own"] = owned_; j["ammo"] = {-1, rails_, emps_, -1}; j["shock"] = own_.body.shock; j["items"] = items_;
     j["look"] = {lookN_, r3(lookYaw_)}; j["pause"] = pause_; j["left"] = std::max<int64_t>(0, endsAt_ - now); j["round"] = round_; j["goal"] = goal_; j["back"] = alive_ ? 0 : std::max<int64_t>(0, backAt_ - now); j["killer"] = killer_; j["late"] = line_.silence(now); j["interp"] = (int)line_.behind(); j["speed"] = r3(V3{own_.body.v.x, 0, own_.body.v.z}.len());
-    json P = json::array(), Q = json::array(), S = json::array(), E = json::array(), B = json::array(); float aimed = 60; std::string aim; int aimC = 7; const Cmd last = own_.last() ? *own_.last() : Cmd(); const V3 d = facing(last.yaw, last.pitch); const float wall = rayWorld(e, d, 60);
+    json P = json::array(), Q = json::array(), S = json::array(), E = json::array(), B = json::array(); float aimed = 60; std::string aim; int aimC = 7; float close = 0.26f; json near; const Cmd last = own_.last() ? *own_.last() : Cmd(); const V3 d = facing(last.yaw, last.pitch); const float wall = rayWorld(e, d, 60);
     for (int i = 0; i < kMaxPlayers; i++) {
         Seen s; const auto w = who_.find(i); if (i == me_ || w == who_.end() || !pose(i, t, s)) { for (int k = 0; k < 4; k++) { P.push_back(0); Q.push_back(0); } continue; }
         const V3 m = s.p - strideP_[i]; const float l = V3{m.x, 0, m.z}.len(); strideP_[i] = s.p; if (l < 1 && s.ground) stride_[i] += l * 2.6f;
         P.push_back(r3(s.p.x)); P.push_back(r3(s.p.y)); P.push_back(r3(s.p.z)); P.push_back(r3(s.yaw)); Q.push_back(r3(s.pitch)); Q.push_back(r3(stride_[i])); Q.push_back(w->second.color); Q.push_back(!s.alive ? 0 : s.safe ? 0.6 : 1);
+        if (s.alive && alive_ && !s.safe) {      // the one nearest to the crosshair that can be seen: for aiming with keys
+            const V3 c = s.p + V3{0, 1.05f, 0} - e; const float yaw = std::atan2(c.x, c.z), pitch = std::atan2(c.y, std::sqrt(c.x * c.x + c.z * c.z)), off = std::hypot(std::remainder(yaw - last.yaw, 2 * kPi), (pitch - last.pitch) * 0.4f);
+            if (off < close && clear(e, s.p + V3{0, 1.05f, 0})) { close = off; near = {r3(yaw), r3(pitch), r3(c.len())}; }
+        }
         if (s.alive && alive_) { const float k = rayBody(e, d, s.p, 60); if (k < aimed && k < wall) { aimed = k; aim = w->second.name; aimC = w->second.color; } }
     }
     if (!aim.empty()) j["aim"] = {aim, aimC};
+    if (!near.is_null()) j["near"] = near;
     auto shot = [&](V3 p, int kind) { if (S.size() < 64) { S.push_back(r3(p.x)); S.push_back(r3(p.y)); S.push_back(r3(p.z)); S.push_back(kind); } };
     for (auto& s : mine_) shot(s.p + s.v * (std::clamp((float)(now - tickAt_) / 1000.f, 0.f, kDt)), s.kind);
     for (auto& g : shots_) { const float dt = std::clamp((float)(line_.host(now) - line_.behind() * 0.5 - g.t) / 1000.f, -0.1f, 0.15f); const V3 u = g.v.unit(); const float l = g.v.len() * dt; const float far = l > 0 ? rayWorld(g.p, u, l) : l; if (l > 0 && far < l) continue; shot(g.p + u * l, g.kind); }

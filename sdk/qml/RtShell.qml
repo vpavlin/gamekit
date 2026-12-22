@@ -31,6 +31,7 @@ Item {
     property string youWin: "You win the round"; property string wins: "wins the round"
     property var verb: function (m) { return "" }       // feed lines with "by" and "who": what they did
     property string alone: "is out"           // … and when nobody did it
+    property bool byKeys: false               // the player looks around with keys now: a pointer resting near the edge means nothing
     property bool hidePointer: false          // a game without the mouse: no pointer over the picture
     property bool mouseLook: false            // hold the mouse and report how it moved: turned()
     property bool pictureChoice: false        // the game draws at `sharp` of full size: offer Auto, Fast, Sharp
@@ -155,7 +156,7 @@ Item {
         onTriggered: {
             const now = Date.now(); root.time += Math.min(0.1, frameTime); root.drawn++
             if (now - root.fpsAt >= 1000) { root.fps = Math.round(root.drawn * 1000 / (now - root.fpsAt)); root.drawn = 0; root.fpsAt = now; root.pace() }
-            if (root.mouseLook && !root.holds && root.handsOn && now > mouse.quiet && (mouse.containsMouse || now - mouse.wentAt < 4000)) {        // no way to hold the pointer: near the edge and just past it, keep turning
+            if (root.mouseLook && !root.holds && root.handsOn && !root.byKeys && now > mouse.quiet && (mouse.containsMouse || now - mouse.wentAt < 4000)) {        // no way to hold the pointer: near the edge and just past it, keep turning
                 const ex = mouse.containsMouse ? mouse.mouseX / mouse.width * 2 - 1 : mouse.ox, ey = mouse.containsMouse ? mouse.mouseY / mouse.height * 2 - 1 : mouse.oy, e = 0.72
                 const tx = Math.abs(ex) > e ? (ex - Math.sign(ex) * e) / (1 - e) : 0, ty = Math.abs(ey) > e ? (ey - Math.sign(ey) * e) / (1 - e) : 0
                 if (tx || ty) root.turned(tx * frameTime * 1500, ty * frameTime * 700)

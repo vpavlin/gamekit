@@ -55,6 +55,14 @@ static void aim() {      // at 120 ms of ping, what you aim at is what you hit
     CHECK(shots >= 15 && hit >= shots * 8 / 10, "aimed at what's on screen: %d of %d hit", hit, shots); printf("  aiming at a running player, ping %d ms: %d of %d shots hit\n", a.n->stats(0).rtt, hit, shots);
 }
 
+static void nearest() {      // what keys aim at: somebody in sight and near the crosshair, not somebody behind a wall
+    Rules r; r.bots = 0; r.goal = 100; World w(r); Guest& a = w.guest("Ada"); CHECK(w.in(a), "not in"); if (!a.c) return; w.run(2500); Match& m = w.host->h->match(); const int me = a.c->me(), him = w.host->me->me(); nlohmann::json j;
+    auto stand = [&](V3 mine, V3 his, float yaw) { a.in.yaw = yaw; a.in.pitch = 0; a.in.buttons = 0; w.run(700, [&] { m.at(me).b.p = mine; m.at(me).b.v = {}; m.at(him).b.p = his; m.at(him).b.v = {}; m.at(me).hp = m.at(him).hp = 100; }); return a.c->frame(w.net.now, 0); };
+    j = stand({-12, 0.01f, -17}, {-4, 0.01f, -17}, (float)M_PI / 2 - 0.15f); CHECK(j.contains("near") && std::fabs((float)j["near"][0] - (float)M_PI / 2) < 0.05f, "in sight, 9 degrees off: %s", j.contains("near") ? j["near"].dump().c_str() : "nothing");
+    j = stand({-12, 0.01f, -17}, {-4, 0.01f, -17}, (float)M_PI / 2 - 0.6f); CHECK(!j.contains("near"), "far off the crosshair");
+    int seen = 0, behind = 0; for (float x = -17; x < 18; x += 3.5f) { const V3 e{x, 0.01f, -17}, t{x, 0.01f, 17}; const bool wall = !clear(e + V3{0, kEye, 0}, t + V3{0, 1.05f, 0}); j = stand(e, t, 0); if (wall) behind++; if (wall && j.contains("near")) seen++; } CHECK(behind > 2 && seen == 0, "seen through walls %d of %d times", seen, behind);
+}
+
 static void comings() {
     Rules r; r.bots = 3; World w(r); Guest& a = w.guest("Ada"); CHECK(w.in(a), "Ada isn't in"); Guest& b = w.guest("Bob\xE2\x80\xAE<b>"); CHECK(w.in(b), "Bob isn't in"); w.run(1500); auto j = a.c->frame(w.net.now, -1); int people = 0, bots = 0; bool bob = false; for (auto& p : j["roster"]) { (p["bot"].get<bool>() ? bots : people)++; bob |= p["name"] == "Bob<b>"; } CHECK(people == 3 && bots == 0, "%d people, %d bots", people, bots); CHECK(bob, "names: %s", j["roster"].dump().c_str()); CHECK(!a.c->frame(w.net.now, j["rv"]).contains("roster"), "the roster comes every frame");
     a.c->chat("hello \x01there"); w.run(300); auto f = b.c->frame(w.net.now, 0)["feed"]; bool heard = false; for (auto& x : f) heard |= x.value("chat", "") == "hello there" && x["by"] == "Ada"; CHECK(heard, "chat: %s", f.dump().c_str()); for (int i = 0; i < 40; i++) a.c->chat("spam"); w.run(500); f = b.c->frame(w.net.now, 0)["feed"]; int n = 0; for (auto& x : f) n += x.value("chat", "") == "spam"; CHECK(n <= 6, "%d of a flood got through", n);
@@ -66,6 +74,6 @@ static void junk() {      // anyone who joins can send anything
     const Body& b = w.host->h->match().at(id).b; CHECK(std::isfinite(b.p.x) && std::fabs(b.p.x) < 21 && std::fabs(b.p.z) < 21 && b.p.y > -1, "junk moved a player to %.1f %.1f %.1f", b.p.x, b.p.y, b.p.z); CHECK(w.host->h->match().fighters() <= kMaxPlayers, "too many");
 }
 int main() {
-    feel("same city, straight", 8, 2, 0, Nat::Cone); feel("across a continent, straight", 25, 6, 0.01, Nat::Cone); feel("through a relay, 2% loss", 20, 8, 0.02, Nat::Symmetric); feel("bad Wi-Fi: 5% loss, 30 ms jitter", 25, 30, 0.05, Nat::Cone); aim(); comings(); junk();
+    feel("same city, straight", 8, 2, 0, Nat::Cone); feel("across a continent, straight", 25, 6, 0.01, Nat::Cone); feel("through a relay, 2% loss", 20, 8, 0.02, Nat::Symmetric); feel("bad Wi-Fi: 5% loss, 30 ms jitter", 25, 30, 0.05, Nat::Cone); aim(); nearest(); comings(); junk();
     printf(fails ? "FAILED (%d of %d checks)\n" : "ok (%d failures, %d checks)\n", fails, checks); return fails ? 1 : 0;
 }
