@@ -43,6 +43,7 @@ public:
     bool playing() const { return me_ >= 0; }
     const std::string& refused() const { return refused_; }
     int me() const { return me_; }
+    Input pilot(int64_t now);            // plays by itself: for tests and recordings (OHMAGEDDON_PILOT=1)
     // for tests
     const Body& body() const { return b_; }
     float corrected() const { return worst_; }
@@ -64,5 +65,6 @@ private:
     struct Ghost { uint16_t id; uint8_t kind; int owner; V3 p, v; uint32_t t; int64_t last; }; std::vector<Ghost> shots_; std::vector<Shot> own_; int64_t ready_ = 0; float recoil_ = 0; int64_t flash_ = 0;
     std::vector<Fx> fx_; uint16_t evSeen_ = 0; bool evAny_ = false; std::deque<uint16_t> evs_; int64_t myBlast_ = 0; V3 myBlastAt_;
     int hits_ = 0, hitDmg_ = 0, kills_ = 0; int64_t hurtAt_ = 0; float hurtYaw_ = 0; int hurtN_ = 0; std::deque<std::pair<int64_t, nlohmann::json>> feed_; int feedN_ = 0; std::string killer_; float stride_[kMaxPlayers] = {0}; V3 strideP_[kMaxPlayers]; float bob_ = 0; int pick_ = 0; int pickKind_ = 0;
+    std::vector<int> way_; int64_t stuckAt_ = 0, strafeAt_ = 0; V3 stuckP_; int strafe_ = 0; float pYaw_ = 0, pPitch_ = 0; uint32_t prnd_ = 77;
 };
 }

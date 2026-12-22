@@ -83,7 +83,7 @@ private:
         uint32_t txSeq = 0, rxTop = 0; uint64_t window = 0; int64_t born = 0, heard = 0, initAt = 0;
         std::vector<Path> paths; int cur = -1; int switches = 0;
         std::deque<Rel> out; uint16_t relOut = 0, relIn = 0; std::map<uint16_t, Bytes> early; bool ackDue = false; int64_t ackAt = 0;
-        uint64_t in = 0, outB = 0; int64_t lossAt = 0; uint32_t lossTop = 0, lossGot = 0; float loss = 0;
+        uint64_t in = 0, outB = 0; int64_t lossAt = 0; uint16_t dataOut = 0, dataTop = 0, lossTop = 0; uint32_t lossGot = 0; bool dataAny = false; float loss = 0;
         uint64_t room = 0, nonce = 0; std::string game; std::vector<Addr> relays; size_t relayAt = 0; int64_t joinAt = 0, joinedAt = 0; std::string joinWhy; uint32_t unrelSeen = 0;
     };
     void on(const Addr& from, const Bytes& b);

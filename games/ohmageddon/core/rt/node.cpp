@@ -6,7 +6,7 @@ namespace gk::rt {
 
 namespace {
 constexpr int64_t kLostMs = 8000, kDirectQuietMs = 700, kRelayQuietMs = 1500;
-constexpr size_t kOverhead = 11 + 16, kPlainMax = kMaxPacket - 7 - kOverhead;
+constexpr size_t kOverhead = 11 + 16, kPlainMax = kMaxPacket - 7 - kOverhead;      // a relay adds 7
 enum : uint8_t { fData = 1, fRel, fAck, fPing, fPong, fClose };
 void nonce12(uint8_t n[12], uint32_t seq, uint8_t what) { std::memset(n, 0, 12); std::memcpy(n, &seq, 4); n[11] = what; }
 const char* kB32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -249,7 +249,7 @@ void Node::onSealed(Path via, const uint8_t* p, size_t n) {
     Bytes o(n - kOverhead); uint8_t nn[12]; nonce12(nn, seq, 0); unsigned long long l = 0;
     if (crypto_aead_chacha20poly1305_ietf_decrypt(o.data(), &l, nullptr, p + 11, n - 11, p, 11, nn, c->rx) != 0) return;
     if (ahead) { const uint32_t d = seq - c->rxTop; c->window = d >= 64 ? 1 : c->window << d | 1; c->rxTop = seq; } else c->window |= 1ull << (c->rxTop - seq);
-    c->heard = now_; c->in += n; c->lossGot++; const bool first = !c->open; c->open = true; Path* v = find(*c, via, true); if (!v) return; v->heard = now_; v->dead = false;
+    c->heard = now_; c->in += n; const bool first = !c->open; c->open = true; Path* v = find(*c, via, true); if (!v) return; v->heard = now_; v->dead = false;
     const int peer = c->peer; if (first && ev_.opened) { ev_.opened(peer); if (!conns_.count(peer)) return; v = find(*c, via, true); }
     // frames may close the connection: they get the packet's sequence through the conn
     c->unrelSeen = seq; frames(*c, *v, Reader(o));
@@ -260,8 +260,8 @@ void Node::frames(Conn& c, Path& via, Reader r) {
     while (r.left() > 0 && r.ok) {
         const uint8_t f = r.u8();
         if (f == fData) {
-            const size_t k = r.u16(); if (!r.has(k)) return;
-            const uint8_t* p = r.p + r.i; r.i += k;
+            const uint16_t no = r.u16(); const size_t k = r.u16(); if (!r.has(k)) return;
+            const uint8_t* p = r.p + r.i; r.i += k; c.lossGot++; if (!c.dataAny) { c.dataAny = true; c.lossTop = c.dataTop = (uint16_t)(no - 1); } if ((int16_t)(no - c.dataTop) > 0) c.dataTop = no;
             if (seq + 32 > c.rxTop || seq > c.rxTop) { if (ev_.message) ev_.message(peer, p, k, false); if (!conns_.count(peer) || c.closing) return; }
         } else if (f == fRel) {
             const uint16_t id = r.u16(); const size_t k = r.u16(); if (!r.has(k)) return; const uint8_t* p = r.p + r.i; r.i += k; if (!c.ackDue) c.ackAt = now_; c.ackDue = true;
@@ -300,7 +300,7 @@ bool Node::send(int peer, const uint8_t* p, size_t n, bool reliable) {
     Conn& c = it->second;
     if (reliable) { if (c.out.size() > 200) return false; c.out.push_back({c.relOut++, Bytes(p, p + n), 0}); return true; }     // tick() sends it
     const int b = best(c); if (b < 0) return false;
-    Writer w; w.u8(fData).u16((uint16_t)n).raw(p, n);
+    Writer w; w.u8(fData).u16(++c.dataOut).u16((uint16_t)n).raw(p, n);
     if (c.ackDue && w.b.size() + 7 <= kPlainMax) { uint32_t m = 0; for (auto& [id, x] : c.early) { const int16_t d = (int16_t)(id - c.relIn); if (d >= 1 && d <= 32) m |= 1u << (d - 1); } w.u8(fAck).u16(c.relIn).u32(m); c.ackDue = false; }
     sealed(c, c.paths[(size_t)b], w.b); return true;
 }
@@ -333,7 +333,7 @@ void Node::tick(Conn& c) {
         q.sent = now_; w.u8(fRel).u16(q.id).u16((uint16_t)q.b.size()).raw(q.b.data(), q.b.size());
     }
     if (!w.b.empty()) sealed(c, c.paths[(size_t)b], w.b);
-    if (now_ - c.lossAt >= 2000) { const uint32_t want = c.rxTop - c.lossTop; if (c.lossAt && want > 5) c.loss = c.loss * 0.5f + 0.5f * std::max(0.f, 1.f - (float)c.lossGot / (float)want); c.lossAt = now_; c.lossTop = c.rxTop; c.lossGot = 0; }
+    if (now_ - c.lossAt >= 2000) { const uint32_t want = (uint16_t)(c.dataTop - c.lossTop); if (c.lossAt && want > 5) c.loss = c.loss * 0.5f + 0.5f * std::max(0.f, 1.f - (float)c.lossGot / (float)want); c.lossAt = now_; c.lossTop = c.dataTop; c.lossGot = 0; }
 }
 
 void Node::leave(int peer, const std::string& why) {

@@ -32,7 +32,7 @@ public:
     std::string name() const { return s_.value("name", std::string()); }
     // {"rooms": [{id name info players max open ping}], "relays": [...], "discovery": {...}, "relay": {...}, "code", "name", "listed"}
     nlohmann::json lobby() const;
-    // {"do": "name", "name"} | {"do": "relay", "on", "port"?, "title"?, "open"?, "hosts"?, "public"?} | {"do": "addRelay", "at"} | {"do": "removeRelay", "at"}
+    // {"do": "name", "name"} | {"do": "view", "v": {anything the view wants kept}} | {"do": "relay", "on", "port"?, "title"?, "open"?, "hosts"?, "public"?} | {"do": "addRelay", "at"} | {"do": "removeRelay", "at"}
     // -> {"ok"} or {"ok": false, "error"}; anything else is the game's. Joining and hosting: node().
     nlohmann::json command(const nlohmann::json& c);
     const RoomInfo* room(const std::string& idText);     // from the last lobby()

@@ -174,6 +174,18 @@ bool ClientSide::pose(int id, double t, Seen& o) const {
 
 V3 ClientSide::eye(int64_t now) const { const float k = std::clamp((float)(now - tickAt_) / 16.7f, 0.f, 1.f); return mix(prev_.p, b_.p, k) + slip_ + V3{0, alive_ ? kEye : 0.6f, 0}; }
 
+// A stand-in for a person: it knows only what the screen shows.
+Input ClientSide::pilot(int64_t now) {
+    auto rnd = [&] { prnd_ ^= prnd_ << 13; prnd_ ^= prnd_ >> 17; prnd_ ^= prnd_ << 5; return prnd_; }; Input in; in.weapon = weapon_; if (!alive_) { way_.clear(); pYaw_ = lookYaw_; pPitch_ = 0; in.yaw = pYaw_; return in; }
+    const V3 e = b_.p + V3{0, kEye, 0}; const double t = (double)now + off_ - interp_; V3 foe; float best = 1e9f; bool see = false; for (auto& [id, v] : seen_) { Seen s; if (!pose(id, t, s) || !s.alive || s.safe) continue; const V3 c = s.p + V3{0, 1.05f, 0}; const float l = (c - e).len(); if (l < best && clear(e, c)) { best = l; foe = c; see = true; } }
+    if (now - stuckAt_ > 900) { if ((b_.p - stuckP_).len() < 0.8f) way_.clear(); stuckAt_ = now; stuckP_ = b_.p; }
+    const auto& w = ways(); if (way_.empty()) { int to = (int)(rnd() % w.at.size()); if (rnd() % 3) for (int k = 0; k < 6; k++) { const int i = (int)(rnd() % kItems); if (items_ >> i & 1) { to = nearestPlace({kItem[i].x, kItem[i].y, kItem[i].z}); break; } } way_ = wayTo(nearestPlace(b_.p), to); }
+    V3 go = b_.p; if (!way_.empty()) { go = w.at[(size_t)way_.back()]; const V3 d = go - b_.p; if (d.x * d.x + d.z * d.z < 0.6f && std::fabs(d.y) < 0.9f) way_.pop_back(); }
+    const float walk = std::atan2(go.x - b_.p.x, go.z - b_.p.z); float yaw = walk, pitch = 0; if (see) { const V3 d = foe - e; yaw = std::atan2(d.x, d.z); pitch = std::atan2(d.y, std::sqrt(d.x * d.x + d.z * d.z)); if (best < 2.4f) in.weapon = kTaser; else if (emps_ > 0 && best > 4 && best < 15) { in.weapon = kEmp; pitch -= 0.05f; } else in.weapon = rails_ > 0 && best > 7 ? kRail : kBlaster; } else in.weapon = kBlaster;
+    pYaw_ = turnTo(pYaw_, yaw, see ? 0.16f : 0.09f); pPitch_ += (pitch - pPitch_) * 0.14f; in.yaw = pYaw_; in.pitch = pPitch_; const float rel = walk - pYaw_, cf = std::cos(rel), sf = std::sin(rel); if (cf > 0.38f) in.buttons |= kFwd; if (cf < -0.38f) in.buttons |= kBack; if (sf > 0.38f) in.buttons |= kRight; if (sf < -0.38f) in.buttons |= kLeft;
+    if (see && std::fabs(std::sin(yaw - pYaw_)) < 0.12f) in.buttons |= kFire; if (b_.ground && (rnd() % 90 == 0 || (go.y > b_.p.y + 0.3f && rnd() % 12 == 0))) in.buttons |= kUp; return in;
+}
+
 json ClientSide::frame(int64_t now, int rv) {
     json j; const double t = (double)now + off_ - interp_; const V3 e = eye(now); j["me"] = me_; j["eye"] = {r3(e.x), r3(e.y), r3(e.z)}; j["alive"] = alive_; j["hp"] = hp_; j["sh"] = shield_; j["w"] = weapon_; j["own"] = owned_; j["ammo"] = {-1, rails_, emps_, -1}; j["shock"] = b_.shock; j["items"] = items_;
     j["look"] = {lookN_, r3(lookYaw_)}; j["pause"] = pause_; j["left"] = std::max<int64_t>(0, endsAt_ - now); j["round"] = round_; j["goal"] = goal_; j["back"] = alive_ ? 0 : std::max<int64_t>(0, backAt_ - now); j["killer"] = killer_; j["late"] = now - lastAt_; j["interp"] = (int)interp_; j["speed"] = r3(V3{b_.v.x, 0, b_.v.z}.len());

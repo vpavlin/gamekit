@@ -66,7 +66,7 @@ void Online::poll() {
 const RoomInfo* Online::room(const std::string& id) { if (rooms_.empty()) rooms_ = node_->rooms(); for (auto& r : rooms_) if (r.idText() == id) return &r; rooms_ = node_->rooms(); for (auto& r : rooms_) if (r.idText() == id) return &r; return nullptr; }
 
 json Online::lobby() const {
-    json j = {{"name", name()}, {"code", node_->code()}, {"listed", node_->listedOn()}}; rooms_ = node_->rooms();
+    json j = {{"name", name()}, {"code", node_->code()}, {"listed", node_->listedOn()}, {"view", s_.contains("view") ? s_["view"] : json::object()}}; rooms_ = node_->rooms();
     json v = json::array(); for (auto& r : rooms_) v.push_back({{"id", r.idText()}, {"name", r.name}, {"info", r.info}, {"players", r.players}, {"max", r.max}, {"open", r.open}, {"ping", r.ping}}); j["rooms"] = v;
     json l = json::array(); int up = 0; for (auto& r : node_->relays()) { const bool mine = relay_.running() && r.at.ip == 0x7F000001u; up += r.up; l.push_back({{"at", r.at.str()}, {"name", r.name}, {"up", r.up}, {"rtt", r.rtt}, {"rooms", r.rooms}, {"links", r.links}, {"lan", r.lan}, {"mine", mine}, {"allowlist", r.allowlist}, {"refused", r.refused}}); } j["relays"] = l; j["relaysUp"] = up;
     if (disc_) { const DiscoveryStatus d = disc_->status(); j["discovery"] = {{"state", d.state}, {"found", d.found}, {"advertised", d.advertised}, {"lookups", d.lookups}, {"hits", d.hits}, {"error", d.error}}; } else j["discovery"] = {{"state", "off"}};
@@ -79,6 +79,7 @@ json Online::lobby() const {
 json Online::command(const json& c) {
     const std::string w = c.value("do", std::string()); auto no = [](const std::string& e) { return json{{"ok", false}, {"error", e}}; };
     if (w == "name") { s_["name"] = cleanText(c.value("name", std::string()), 20); save(); return {{"ok", true}, {"name", name()}}; }
+    if (w == "view") { if (!c.contains("v") || !c["v"].is_object() || c["v"].dump().size() > 4000) return no("not settings"); s_["view"] = c["v"]; save(); return {{"ok", true}}; }
     if (w == "relay") {
         json& r = s_["relay"]; if (!r.is_object()) r = json::object();
         for (const char* k : {"on", "open"}) if (c.contains(k) && c[k].is_boolean()) r[k] = c[k];

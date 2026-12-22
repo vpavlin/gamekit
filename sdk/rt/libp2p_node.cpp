@@ -42,7 +42,7 @@ struct P2p {
         return fut.get();
     }
     Reply create(const json& c) {
-        Libp2pConfig g; memset(&g, 0, sizeof g); g.logLevel = LOG_LEVEL_NONE; g.mountKad = true; g.mountServiceDiscovery = true; g.serviceDiscoveryMode = server ? SERVICE_DISCOVERY_MODE_SERVER : SERVICE_DISCOVERY_MODE_CLIENT; g.serviceDiscoveryDisableXprPublishing = !server;
+        Libp2pConfig g; memset(&g, 0, sizeof g); g.logLevel = LOG_LEVEL_FATAL; g.mountKad = true; g.mountServiceDiscovery = true; g.serviceDiscoveryMode = server ? SERVICE_DISCOVERY_MODE_SERVER : SERVICE_DISCOVERY_MODE_CLIENT; g.serviceDiscoveryDisableXprPublishing = !server;
         g.muxer = MUXER_TYPE_MPLEX; g.transport = TRANSPORT_TYPE_TCP; g.maxConnections = 200; g.maxIn = 60; g.maxOut = 140; g.maxConnsPerPeer = 2;
         std::vector<std::string> keep; keep.reserve(200); auto str = [&](const std::string& s) { keep.push_back(s); return nimffi_str(keep.back().c_str()); };
         NimFfiStr listen = str(c["addrs"][0].get<std::string>()); g.addrs.data = &listen; g.addrs.len = 1; g.dnsResolver = str("1.1.1.1:53"); g.natExplicitIp = str("");

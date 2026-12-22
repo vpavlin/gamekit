@@ -237,6 +237,9 @@ std::vector<int> route(const Ways& w, int a, int z) {
 }
 }
 
+int nearestPlace(V3 p) { return nearest(ways(), p); }
+std::vector<int> wayTo(int a, int z) { return route(ways(), a, z); }
+
 Cmd Match::think(Player& p) {
     const Ways& w = ways(); Cmd c; c.seq = p.last.seq + 1; c.seen = (uint32_t)now_; c.weapon = p.weapon; const V3 eye = p.b.p + V3{0, kEye, 0};
     if (now_ >= p.think) {      // look around, ten times a second or so

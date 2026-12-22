@@ -3,7 +3,8 @@
 # self-contained) or into a view (DEST/qml/GameShell.qml: the shared view shell).
 # With --wasm (a core that runs other games' WASM verifiers: the gifter, the Arcade), also
 # DEST/wasmhost: the verifier runner and the wasm3 interpreter.
-# usage: sdk/vendor.sh path/to/game/core|ui [--check] [--wasm]   (--check: fail if the copy differs)
+# With --rt (a real-time game's core): only DEST/rt, gk::rt (docs/realtime.md), and nothing else.
+# usage: sdk/vendor.sh path/to/game/core|ui [--check] [--wasm | --rt]   (--check: fail if the copy differs)
 set -euo pipefail
 SDK="$(cd "$(dirname "$0")" && pwd)"
 if grep -q '"type": *"ui_qml"' "$1/metadata.json" 2>/dev/null; then
@@ -11,6 +12,10 @@ if grep -q '"type": *"ui_qml"' "$1/metadata.json" 2>/dev/null; then
   if [ "${2:-}" = "--check" ]; then diff "$SRC" "$DEST" && echo "GameShell.qml up to date in $1"; exit; fi
   cp "$SRC" "$DEST"; echo "vendored GameShell.qml into $1/qml"; exit
 fi
+for a in "${@:2}"; do if [ "$a" = "--rt" ]; then
+  case " $* " in *" --check "*) diff -r "$SDK/rt" "$1/rt" && echo "rt up to date in $1"; exit;; esac
+  rm -rf "$1/rt"; mkdir -p "$1/rt"; cp "$SDK/rt"/*.h "$SDK/rt"/*.cpp "$1/rt/"; echo "vendored gk::rt into $1/rt"; exit
+fi; done
 DEST="$1/gk"
 CHECK=0; WASM=0
 for a in "${@:2}"; do [ "$a" = "--check" ] && CHECK=1; [ "$a" = "--wasm" ] && WASM=1; done

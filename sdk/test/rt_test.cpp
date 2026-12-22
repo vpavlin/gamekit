@@ -88,7 +88,7 @@ static void failover() {
 static void reliable() {
     World w; w.net.loss = 0.15; w.net.jitter = 40; w.relay("5.5.5.5:47700"); Player a(w.net.box("8.8.8.1:5000"), 1), b(w.net.box("8.8.8.2:5000"), 2); w.ps = {&a, &b}; for (auto* q : w.ps) q->n->addRelay(A("5.5.5.5:47700"));
     a.n->host(ad()); b.n->browse("toy"); w.until(8000, [&] { return !b.n->rooms().empty(); }); if (b.n->rooms().empty()) { CHECK(false, "reliable: no room"); return; } b.n->join(b.n->rooms()[0]); w.until(8000, [&] { return b.open.count(0) && a.open.count(1); });
-    int s = 0, tick = 0; w.run(20000, [&] { if (++tick % 3 == 0 && s < 1000) { const std::string m = "m" + std::to_string(s++); a.n->send(1, (const uint8_t*)m.data(), m.size(), true); b.n->send(0, (const uint8_t*)m.data(), m.size(), true); } }); w.run(6000);
+    int s = 0, tick = 0; w.run(20000, [&] { a.u(1, 1); if (++tick % 3 == 0 && s < 1000) { const std::string m = "m" + std::to_string(s++); a.n->send(1, (const uint8_t*)m.data(), m.size(), true); b.n->send(0, (const uint8_t*)m.data(), m.size(), true); } }); w.run(6000);
     CHECK(a.got.size() == 1000 && b.got.size() == 1000, "reliable: %zu and %zu of 1000 at 15%% loss", a.got.size(), b.got.size()); bool ok = true; for (size_t i = 0; i < b.got.size(); i++) if (b.got[i] != "m" + std::to_string(i)) ok = false; CHECK(ok, "reliable: out of order");
     CHECK(b.n->stats(0).loss > 0.05 && b.n->stats(0).loss < 0.3, "loss read as %.2f", b.n->stats(0).loss);
     b.n->leave(0, "bye now"); CHECK(w.until(2000, [&] { return a.closed.count(1) > 0; }), "leaving isn't noticed"); CHECK(a.closed[1] == "bye now", "why: %s", a.closed[1].c_str());

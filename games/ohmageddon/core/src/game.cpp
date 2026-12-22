@@ -11,7 +11,10 @@ Game::Game(std::string dir, Discovery::Call p) : dir_(std::move(dir)), p2p_(std:
     e.opened = [this](int p) { if (p == 0 && state_ == "joining") { me_ = std::make_unique<ClientSide>(net_->name().empty() ? "Player" : net_->name(), [this](const Bytes& b, bool rel) { net_->node().send(0, b, rel); }); me_->hello(); } };
     e.closed = [this](int p, const std::string& why) { if (host_ && p != 0) host_->gone(p); else if (p == 0 && !host_) { me_.reset(); error_ = state_ == "playing" || state_ == "joining" ? why : ""; state_ = "menu"; } };
     e.message = [this](int p, const uint8_t* d, size_t n, bool rel) { if (host_) host_->message(p, d, n, rel, steadyNow()); else if (me_ && p == 0) me_->message(d, n, rel, steadyNow()); };
-    net_ = std::make_unique<Online>(o, e); net_->node().browse("ohmageddon"); t_ = std::thread([this] { run(); });
+    net_ = std::make_unique<Online>(o, e); pilot_ = std::getenv("OHMAGEDDON_PILOT") != nullptr; if (const char* f = std::getenv("OHMAGEDDON_LOG")) log_ = f;
+    if (const char* f = std::getenv("OHMAGEDDON_TAPE")) tape_ = f;
+    if (const char* f = std::getenv("OHMAGEDDON_PATH")) net_->node().only(f);
+    net_->node().browse("ohmageddon"); t_ = std::thread([this] { run(); });
 }
 Game::~Game() { stop_ = true; if (t_.joinable()) t_.join(); { std::lock_guard<std::mutex> l(m_); stopAll("the host left"); } net_.reset(); }
 
@@ -24,7 +27,17 @@ void Game::tick(int64_t now) {
         host_->poll(now); if (host_) { const int n = host_->players(); if (n != ad_.players && !practice_) { ad_.players = n; net_->node().host(ad_); } }
     }
     Input in = in_; if (now - framed_ > 400) in.buttons = 0;       // the view is hidden: hands off the keys
+    if (me_ && pilot_ && me_->playing()) { if (now - pilotAt_ >= 16) { pilotAt_ = now; in_ = me_->pilot(now); } in = in_; }
     if (me_) { me_->poll(now, in); if (state_ == "joining" && me_->playing()) state_ = "playing"; if (!me_->refused().empty()) { const std::string w = me_->refused(); stopAll(""); error_ = w; } }
+    if (!tape_.empty() && me_ && me_->playing() && (double)now >= tapeAt_) {      // every frame a view would get, for map/film.sh
+        tapeAt_ = (tapeAt_ < (double)now - 100 ? (double)now : tapeAt_) + 1000.0 / 60; json j = me_->frame(now, tapeRv_); tapeRv_ = j["rv"]; j["auto"] = {in_.yaw, in_.pitch}; j["state"] = "playing"; j["mouse"] = nullptr; const PeerStats s = net_->node().stats(0); j["net"] = {{"path", host_ ? "host" : s.direct ? "direct" : "relay"}, {"rtt", s.rtt}, {"loss", std::lround(s.loss * 100)}};
+        if (FILE* f = std::fopen(tape_.c_str(), "a")) { std::fprintf(f, "%s\n", j.dump().c_str()); std::fclose(f); }
+    }
+    if (!log_.empty() && now - logAt_ >= 1000) {      // a line a second, for tests
+        const PeerStats s = net_->node().stats(host_ ? 1 : 0); json j = {{"t", now}, {"state", state_}, {"host", (bool)host_}, {"open", s.open}, {"direct", s.direct}, {"rtt", s.rtt}, {"loss", s.loss}, {"in", s.bytesIn}, {"out", s.bytesOut}, {"switches", s.switches}, {"fps", fps_}, {"scale", scale_}, {"frames", frames_}};
+        if (me_) { j["pulled"] = me_->corrected(); j["interp"] = me_->interp(); j["score"] = me_->score(me_->me()); } if (host_) { json v = json::array(); for (int i : host_->match().order()) v.push_back({host_->match().at(i).name, host_->match().at(i).score}); j["board"] = v; }
+        if (FILE* f = std::fopen(log_.c_str(), "a")) { std::fprintf(f, "%s\n", j.dump().c_str()); std::fclose(f); } logAt_ = now; frames_ = 0;
+    }
 }
 
 void Game::stopAll(const std::string& why) {
@@ -63,9 +76,11 @@ std::string Game::frame(const std::string& s) {
     const json q = json::parse(s, nullptr, false); json j; bool grab = false; int rv = -1; json mouse;
     if (q.is_object()) { grab = q.contains("grab") && q["grab"].is_boolean() && q["grab"].get<bool>(); rv = num(q, "rv", -1, -1, 1 << 30); }
     { std::lock_guard<std::mutex> l(pm_); if (grab) { float x, y; if (ptr_.hold(x, y)) mouse = {x, y}; } else ptr_.release(); }
-    std::lock_guard<std::mutex> l(m_); const int64_t now = steadyNow(); framed_ = now;
-    if (q.is_object()) { in_.buttons = (uint8_t)num(q, "b", 0, 0, 255); in_.weapon = (uint8_t)num(q, "w", 1, 0, 4); if (q.contains("y") && q["y"].is_number()) in_.yaw = q["y"].get<float>(); if (q.contains("p") && q["p"].is_number()) in_.pitch = q["p"].get<float>(); }
+    std::lock_guard<std::mutex> l(m_); const int64_t now = steadyNow(); framed_ = now; frames_++;
+    if (q.is_object()) { fps_ = num(q, "fps", 0, 0, 1000); scale_ = num(q, "scale", 0, 0, 100); }
+    if (q.is_object() && !pilot_) { in_.buttons = (uint8_t)num(q, "b", 0, 0, 255); in_.weapon = (uint8_t)num(q, "w", 1, 0, 4); if (q.contains("y") && q["y"].is_number()) in_.yaw = q["y"].get<float>(); if (q.contains("p") && q["p"].is_number()) in_.pitch = q["p"].get<float>(); }
     if (me_ && me_->playing()) { j = me_->frame(now, rv); if (!host_) { const PeerStats t = net_->node().stats(0); j["net"] = {{"path", t.direct ? "direct" : "relay"}, {"rtt", t.rtt}, {"loss", std::lround(t.loss * 100)}}; } else j["net"] = {{"path", practice_ ? "practice" : "host"}, {"rtt", 0}, {"loss", 0}}; }
+    if (pilot_ && me_) j["auto"] = {in_.yaw, in_.pitch};
     j["state"] = state_; j["mouse"] = mouse; if (!error_.empty()) j["error"] = error_; return j.dump();
 }
 }

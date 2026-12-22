@@ -1,0 +1,525 @@
+// Ohmageddon: the view over ohmageddon_core. The core runs the match and the network; this draws what it
+// says, once per frame, and tells it what the hands do. Looking around happens here, so it never waits.
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Logos.Theme
+import Logos.Controls
+
+Item {
+    id: root
+    width: 1120; height: 760
+    focus: true
+    clip: true
+
+    function tok(v, fb) { return (v === undefined || v === null) ? fb : v }
+    readonly property var pal: (typeof Theme !== "undefined" && Theme.palette) ? Theme.palette : ({})
+    readonly property color cBg: tok(pal.background, "#141416")
+    readonly property color cSurface: tok(pal.surface, "#1c1c20")
+    readonly property color cRaised: tok(pal.surfaceRaised, "#26262c")
+    readonly property color cText: tok(pal.text, "#ececf1")
+    readonly property color cSub: tok(pal.textSecondary, "#a8a8b3")
+    readonly property color cFaint: tok(pal.textTertiary, "#8a8a95")
+    readonly property color cLine: tok(pal.borderHairline, "#2e2e36")
+    readonly property color cAccent: tok(pal.primary, "#ff7a3d")
+    readonly property color cOk: tok(pal.success, "#5fbf7f")
+    readonly property color cWarn: tok(pal.warning, "#e8b04a")
+    readonly property color cBad: tok(pal.error, "#ef6f6c")
+    readonly property var players8: ["#ff6b4d", "#40b8ff", "#73f266", "#ffd140", "#d173ff", "#40f2d9", "#ff8ccc", "#ebebf2"]    // the shader's hue()
+    readonly property var weapons: [{ n: "Blaster", c: "#ffd14d" }, { n: "Railgun", c: "#59d9ff" }, { n: "EMP", c: "#a57aff" }, { n: "Taser", c: "#c8ecff" }]
+    readonly property bool narrow: width < 820
+
+    // ---- the core
+    function call(method, args, cb) {
+        if (typeof logos === "undefined" || logos === null || typeof logos.callModuleAsync !== "function") return false
+        try { logos.callModuleAsync("ohmageddon_core", method, args, function (r) { if (cb) cb(root.parse(r)) }, 20000); return true } catch (e) { return false }
+    }
+    function parse(raw) {
+        let v = raw
+        for (let i = 0; i < 3 && typeof v === "string"; i++) { if (v === "") return null; try { v = JSON.parse(v) } catch (e) { return null } }
+        return (v && typeof v === "object") ? v : null
+    }
+    function command(c, cb) { call("command", [JSON.stringify(c)], function (r) { if (cb) cb(r); root.poll() }) }
+
+    property var lobby: ({ rooms: [], relays: [], relay: {}, discovery: {} })
+    property bool lobbyIn: false
+    property string note: ""                  // what went wrong, in words
+    property string mode: "menu"              // menu, joining, playing: the core's word
+    property double since: Date.now()
+    function poll() {
+        call("lobby", [], function (r) {
+            if (!r || !r.rooms) return
+            root.lobby = r; if (r.error) root.note = r.error
+            if (!root.lobbyIn) { root.lobbyIn = true; if (r.name) nameField.text = r.name; const v = r.view || {}; if (v.sens) root.sens = v.sens; if (v.fov) root.fov = v.fov; if (v.quality !== undefined) root.quality = v.quality; if (v.invert !== undefined) root.invert = v.invert }
+            root.enter(r.state)
+        })
+    }
+    function enter(s) {
+        if (!s || s === root.mode) return
+        const was = root.mode; root.mode = s
+        if (s === "playing") { root.note = ""; root.menuOpen = false; root.f = null; root.lookN = -99; root.rv = -1; root.roster = []; root.released(); root.want = 1; root.forceActiveFocus() }
+        if (was === "playing") { root.f = null; root.menuOpen = false; root.chatting = false }
+    }
+    Timer { interval: root.mode === "playing" ? 2000 : 700; repeat: true; running: true; triggeredOnStart: true; onTriggered: root.poll() }
+
+    // ---- your hands
+    property real yaw: 0; property real pitch: 0
+    property real sens: 1; property real fov: 95; property int quality: 0; property bool invert: false      // quality: 0 auto, 1 fast, 2 sharp
+    property int want: 1; property int held: 0; property bool fire: false; property bool zap: false
+    property bool menuOpen: false; property bool chatting: false; property bool board: false
+    readonly property bool handsOn: root.mode === "playing" && !root.menuOpen && !root.chatting && root.activeFocus && Qt.application.state === Qt.ApplicationActive
+    property bool holds: false                // the core holds the pointer for us
+    property string tapeLine: ""; property bool film: false      // drawn by map/film.sh from a tape
+    function released() { root.held = 0; root.fire = false; root.zap = false }
+    onHandsOnChanged: if (!handsOn) released()
+    onActiveFocusChanged: if (!activeFocus) released()
+    function look(dx, dy) {
+        const k = 0.0021 * root.sens
+        let y = root.yaw + dx * k; if (y > Math.PI) y -= 2 * Math.PI; if (y < -Math.PI) y += 2 * Math.PI
+        root.yaw = y; root.pitch = Math.max(-1.5, Math.min(1.5, root.pitch - dy * k * (root.invert ? -1 : 1)))
+    }
+    function bit(k) { return k === Qt.Key_W || k === Qt.Key_Up ? 1 : k === Qt.Key_S || k === Qt.Key_Down ? 2 : k === Qt.Key_A || k === Qt.Key_Left ? 4 : k === Qt.Key_D || k === Qt.Key_Right ? 8 : k === Qt.Key_Space ? 16 : 0 }
+    function pickWeapon(n) { if (!root.f) return; if (!(root.f.own >> n & 1) || root.f.ammo[n - 1] === 0) return; root.want = n }
+    function nextWeapon(d) { for (let i = 1; i <= 4; i++) { const n = ((root.want - 1 + d * i) % 4 + 4) % 4 + 1; if (root.f && (root.f.own >> n & 1) && root.f.ammo[n - 1] !== 0) { root.want = n; return } } }
+    Keys.onPressed: function (e) {
+        if (root.mode !== "playing") return
+        e.accepted = true
+        if (e.key === Qt.Key_Escape) { root.menuOpen = !root.menuOpen; return }
+        if (root.menuOpen) return
+        const b = root.bit(e.key); if (b) { root.held |= b; return }
+        if (e.isAutoRepeat) return
+        if (e.key >= Qt.Key_1 && e.key <= Qt.Key_4) root.pickWeapon(e.key - Qt.Key_0)
+        else if (e.key === Qt.Key_Q) root.nextWeapon(1)
+        else if (e.key === Qt.Key_F || e.key === Qt.Key_E) root.zap = true
+        else if (e.key === Qt.Key_Tab) root.board = true
+        else if (e.key === Qt.Key_T || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { root.chatting = true; chatField.text = ""; chatField.forceActiveFocus() }
+        else e.accepted = false
+    }
+    Keys.onReleased: function (e) {
+        if (root.mode !== "playing" || e.isAutoRepeat) return
+        const b = root.bit(e.key); if (b) root.held &= ~b
+        else if (e.key === Qt.Key_F || e.key === Qt.Key_E) root.zap = false
+        else if (e.key === Qt.Key_Tab) root.board = false
+        e.accepted = true
+    }
+    Keys.onTabPressed: function (e) { if (root.mode === "playing") { root.board = true; e.accepted = true } else e.accepted = false }
+
+    // ---- the frame loop: one call in flight, the picture as soon as it's back
+    property var f: null
+    property int rv: -1; property var roster: []; property int lookN: -99
+    property int asked: 0; property int got: 0; property var flying: []
+    property int hits: 0; property int kills: 0; property int hurtN: 0; property int pick: 0
+    property int fps: 0; property int drawn: 0; property double fpsAt: 0; property real slow: 0; property int good: 0
+    FrameAnimation {
+        running: root.mode === "playing" && root.visible && !root.film
+        onTriggered: {
+            const now = Date.now(); view.time += Math.min(0.1, frameTime); root.drawn++
+            if (now - root.fpsAt >= 1000) { root.fps = Math.round(root.drawn * 1000 / (now - root.fpsAt)); root.drawn = 0; root.fpsAt = now; root.pace() }
+            if (!root.holds && root.handsOn && mouse.containsMouse) {        // no way to hold the pointer: near the edge, keep turning
+                const ex = mouse.mouseX / mouse.width * 2 - 1, ey = mouse.mouseY / mouse.height * 2 - 1, e = 0.72
+                const tx = Math.abs(ex) > e ? (ex - Math.sign(ex) * e) / (1 - e) : 0, ty = Math.abs(ey) > e ? (ey - Math.sign(ey) * e) / (1 - e) : 0
+                if (tx || ty) root.look(tx * frameTime * 1500, ty * frameTime * 700)
+            }
+            // On a slow machine an answer takes a few frames to get here: keep a few on their way.
+            root.flying = root.flying.filter(function (t) { return now - t < 1000 }); if (root.flying.length >= 4) return
+            root.flying.push(now); const n = ++root.asked
+            const on = root.handsOn, w = root.zap && on ? 4 : root.want, b = on ? (root.held | (root.fire || root.zap ? 32 : 0)) : 0
+            root.call("frame", [JSON.stringify({ b: b, w: w, y: Math.round(root.yaw * 1e4) / 1e4, p: Math.round(root.pitch * 1e4) / 1e4, rv: root.rv, grab: on, fps: root.fps, scale: Math.round(view.scale3d * 100) })], function (r) { root.flying.shift(); if (n < root.got) return; root.got = n; root.took(r) })
+        }
+    }
+    function took(r) {
+        if (!r) return
+        if (r.state !== "playing") { if (r.error) root.note = r.error; root.enter(r.state); return }
+        if (r.eye === undefined) return
+        root.holds = r.mouse !== null && r.mouse !== undefined
+        if (root.holds && root.handsOn) root.look(r.mouse[0], r.mouse[1])
+        if (r.look[0] !== root.lookN) { root.lookN = r.look[0]; root.yaw = r.look[1]; root.pitch = 0; root.want = 1 }
+        if (r.roster) { root.roster = r.roster; root.rv = r.rv }
+        if (r.hits !== root.hits) { root.hits = r.hits; if (root.f) hitMark.restart() }
+        if (r.kills !== root.kills) { root.kills = r.kills; if (root.f) killMark.restart() }
+        if (r.hurt[0] !== root.hurtN) { root.hurtN = r.hurt[0]; if (root.f && r.hurt[2] < 400) { hurtArc.from = r.hurt[1]; hurtFlash.restart() } }
+        if (r.pick[0] !== root.pick) { root.pick = r.pick[0]; if (root.f) { pickNote.text = ["", "+ charge", "+ insulation", "Railgun", "EMP launcher", "+ full insulation"][r.pick[1]] || ""; pickShow.restart(); if ((r.pick[1] === 3 || r.pick[1] === 4) && root.want === 1) root.want = r.pick[1] === 3 ? 2 : 3 } }
+        if (root.want !== 1 && root.want !== 4 && r.ammo[root.want - 1] === 0) root.want = 1
+        if (r.auto) { root.yaw = r.auto[0]; root.pitch = r.auto[1] }
+        root.f = r
+    }
+    // Sharpness follows what this machine can do. A smaller picture that isn't faster was for nothing (something
+    // else is slow), so then it goes back and stays.
+    property real tried: 0; property int before: 0; property int settled: 0
+    function pace() {
+        if (root.quality === 2) { view.scale3d = 1; view.detail = 1; return }
+        const top = root.quality === 1 ? 0.5 : 1
+        if (root.settled > 0) root.settled--
+        else if (root.tried > 0) {
+            if (root.fps < root.before * 1.12) { view.scale3d = root.tried; root.settled = 20 }
+            root.tried = 0
+        } else if (root.fps < 48) { root.good = 0; if (view.scale3d > 0.3) { root.tried = view.scale3d; root.before = root.fps; view.scale3d = Math.max(0.3, view.scale3d * (root.fps < 30 ? 0.7 : 0.85)) } }
+        else if (root.fps >= 57 && ++root.good > 3) { root.good = 0; view.scale3d = Math.min(top, view.scale3d * 1.1) }
+        if (view.scale3d > top) view.scale3d = top
+        view.detail = view.scale3d < 0.32 ? 0 : root.fps >= 57 && view.scale3d > 0.95 ? 2 : view.detail === 2 && root.fps >= 50 && view.scale3d > 0.9 ? 2 : 1
+    }
+    function keep() { root.command({ do: "view", v: { sens: root.sens, fov: root.fov, quality: root.quality, invert: root.invert } }) }
+
+    Rectangle { anchors.fill: parent; color: root.cBg }
+
+    // ==== the game
+    Item {
+        id: game
+        anchors.fill: parent
+        visible: root.mode === "playing"
+        readonly property var f: root.f
+        View3D {
+            id: view
+            anchors.fill: parent
+            visible: game.f !== null
+            scale3d: 0.6
+            yaw: root.yaw; pitch: root.pitch; fov: root.fov - (game.f && game.f.w === 2 && root.fire ? 6 : 0)
+            eyeX: game.f ? game.f.eye[0] : 0; eyeY: game.f ? game.f.eye[1] : 6; eyeZ: game.f ? game.f.eye[2] : 0
+            players: game.f ? game.f.P : []; looks: game.f ? game.f.Q : []; shots: game.f ? game.f.S : []; blasts: game.f ? game.f.E : []; beams: game.f ? game.f.B : []
+            itemMask: game.f ? game.f.items : 0
+            weapon: game.f && game.f.alive ? game.f.w : 0
+            hand: game.f ? Qt.vector4d(game.f.hand[0], game.f.hand[1], game.f.hand[2], game.f.hand[3]) : Qt.vector4d(0, 0, 0, 0)
+        }
+        Text { anchors.centerIn: parent; visible: game.f === null; text: "Entering the arena…"; color: root.cSub; font.pixelSize: 16 }
+        MouseArea {
+            id: mouse
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            cursorShape: root.handsOn ? Qt.BlankCursor : Qt.ArrowCursor
+            property real lx: -1; property real ly: -1
+            onPressed: function (e) { if (root.menuOpen) return; if (!root.activeFocus) { root.forceActiveFocus(); return } if (e.button === Qt.LeftButton) root.fire = true; else root.zap = true }
+            onReleased: function (e) { if (e.button === Qt.LeftButton) root.fire = false; else root.zap = false }
+            onPositionChanged: function (e) { if (!root.holds && root.handsOn && lx >= 0) root.look(e.x - lx, e.y - ly); lx = e.x; ly = e.y }
+            onExited: { lx = -1 }
+            onWheel: function (w) { if (root.handsOn) root.nextWeapon(w.angleDelta.y < 0 ? 1 : -1) }
+        }
+
+        // hurt: a red edge, and which way it came from
+        Rectangle { id: hurtTint; anchors.fill: parent; color: "transparent"; border.width: Math.max(18, root.height * 0.05); border.color: "#ff3b30"; opacity: 0 }
+        Item {
+            id: hurtArc
+            property real from: 0
+            anchors.centerIn: parent; width: 220; height: 220; opacity: hurtTint.opacity * 2
+            rotation: (hurtArc.from - root.yaw) * 180 / Math.PI
+            Rectangle { width: 64; height: 7; radius: 3; color: "#ff5146"; anchors.horizontalCenter: parent.horizontalCenter; y: 0 }
+        }
+        SequentialAnimation { id: hurtFlash; NumberAnimation { target: hurtTint; property: "opacity"; to: 0.45; duration: 30 } NumberAnimation { target: hurtTint; property: "opacity"; to: 0; duration: 420 } }
+        // shocked: your own circuits misbehave
+        Repeater {
+            model: game.f && game.f.shock > 0 && game.f.alive ? 7 : 0
+            Rectangle { required property int index; readonly property real r: Math.abs(Math.sin((view.time * 37 + index * 12.9) * 4.1)); x: 0; width: game.width; y: r * game.height; height: 2 + (index % 3) * 5; color: index % 2 ? "#a57aff" : "#c8ecff"; opacity: 0.16 + 0.25 * r }
+        }
+        Rectangle { anchors.fill: parent; visible: game.f !== null && !game.f.alive && !game.f.pause; color: "#8a08060a" }
+
+        // crosshair
+        Item {
+            id: cross
+            anchors.centerIn: parent
+            visible: game.f !== null && game.f.alive && !root.menuOpen
+            readonly property color c: game.f && game.f.aim ? root.players8[game.f.aim[1]] : "#f2ffffff"
+            Repeater { model: 4; Rectangle { required property int index; width: 2; height: 8; radius: 1; color: cross.c; x: -1; y: -4; transform: [ Translate { y: -10 }, Rotation { angle: index * 90; origin.x: 1; origin.y: 4 } ] } }
+            Rectangle { width: 3; height: 3; radius: 1.5; x: -1.5; y: -1.5; color: cross.c }
+            Repeater { id: marks; model: 4; Rectangle { required property int index; width: 2.5; height: 11; radius: 1; color: killMark.running ? "#ff5146" : "white"; x: -1.25; y: -5.5; opacity: hitGlow.v; transform: [ Translate { y: -13 }, Rotation { angle: 45 + index * 90; origin.x: 1.25; origin.y: 5.5 } ] } }
+            Text { anchors.horizontalCenter: parent.horizontalCenter; y: 26; text: game.f && game.f.aim ? game.f.aim[0] : ""; color: cross.c; font.pixelSize: 13; style: Text.Outline; styleColor: "#90000000" }
+        }
+        QtObject { id: hitGlow; property real v: 0 }
+        NumberAnimation { id: hitMark; target: hitGlow; property: "v"; from: 1; to: 0; duration: 220 }
+        SequentialAnimation { id: killMark; NumberAnimation { target: hitGlow; property: "v"; from: 1; to: 0; duration: 520 } }
+
+        // top: the score and the clock
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter; y: 12; spacing: 10
+            visible: game.f !== null && game.f.score !== undefined
+            Rectangle { width: 58; height: 40; radius: 8; color: "#b0101014"; border.color: root.roster.length && game.f ? root.players8[root.mine().color] : "white"; border.width: 2; Text { anchors.centerIn: parent; text: game.f ? game.f.score : ""; color: "white"; font.pixelSize: 22; font.bold: true } }
+            Rectangle { width: 86; height: 40; radius: 8; color: "#b0101014"; Column { anchors.centerIn: parent; Text { anchors.horizontalCenter: parent.horizontalCenter; text: game.f ? root.clock(game.f.left) : ""; color: game.f && game.f.left < 30000 && !game.f.pause ? "#ffb84d" : "white"; font.pixelSize: 17; font.bold: true } Text { anchors.horizontalCenter: parent.horizontalCenter; text: game.f ? "first to " + game.f.goal : ""; color: "#c0c0c8"; font.pixelSize: 11 } } }
+            Rectangle { width: 58; height: 40; radius: 8; color: "#b0101014"; Text { anchors.centerIn: parent; text: game.f ? game.f.rival : ""; color: "#d0d0d8"; font.pixelSize: 22 } }
+        }
+        // bottom left: charge and insulation
+        Column {
+            x: 20; anchors.bottom: parent.bottom; anchors.bottomMargin: 18; spacing: 6
+            visible: game.f !== null && game.f.alive
+            Repeater {
+                model: [{ n: "INSULATION", v: game.f ? game.f.sh : 0, c: "#7a94ff" }, { n: "CHARGE", v: game.f ? game.f.hp : 0, c: game.f && game.f.hp <= 30 ? "#ff5146" : "#58e08a" }]
+                Rectangle {
+                    required property var modelData; required property int index
+                    visible: index === 1 || modelData.v > 0
+                    width: 200; height: index === 1 ? 34 : 22; radius: 6; color: "#b0101014"; clip: true
+                    Rectangle { height: parent.height; width: parent.width * Math.min(1, modelData.v / 100); color: modelData.c; opacity: 0.55 }
+                    Text { x: 10; anchors.verticalCenter: parent.verticalCenter; text: modelData.n; color: "white"; font.pixelSize: 11; font.bold: true }
+                    Text { anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; text: modelData.v; color: "white"; font.pixelSize: index === 1 ? 20 : 14; font.bold: true }
+                }
+            }
+        }
+        // bottom right: what you carry
+        Row {
+            anchors.right: parent.right; anchors.rightMargin: 20; anchors.bottom: parent.bottom; anchors.bottomMargin: 18; spacing: 6
+            visible: game.f !== null && game.f.alive
+            Repeater {
+                model: 4
+                Rectangle {
+                    required property int index
+                    readonly property bool has: game.f !== null && (game.f.own >> (index + 1) & 1) === 1 && game.f.ammo[index] !== 0
+                    readonly property bool on: game.f !== null && game.f.w === index + 1
+                    width: root.narrow ? 58 : 78; height: 44; radius: 6; color: on ? "#d0202028" : "#90101014"; border.width: on ? 2 : 0; border.color: root.weapons[index].c; opacity: has ? 1 : 0.35
+                    Text { x: 7; y: 5; text: index + 1; color: "#a0a0aa"; font.pixelSize: 11 }
+                    Text { anchors.horizontalCenter: parent.horizontalCenter; y: 6; text: game.f && game.f.ammo[index] >= 0 ? game.f.ammo[index] : "∞"; color: root.weapons[index].c; font.pixelSize: 15; font.bold: true }
+                    Text { anchors.horizontalCenter: parent.horizontalCenter; y: 26; text: root.weapons[index].n; color: "white"; font.pixelSize: 11 }
+                }
+            }
+        }
+        // top right: what happened
+        Column {
+            anchors.right: parent.right; anchors.rightMargin: 16; y: 14; spacing: 4
+            Repeater {
+                model: game.f ? game.f.feed : []
+                Rectangle {
+                    required property var modelData
+                    anchors.right: parent.right; width: line.width + 18; height: 24; radius: 5; color: modelData.mine || modelData.me ? "#c0302018" : "#a0101014"
+                    Row {
+                        id: line; anchors.centerIn: parent; spacing: 6
+                        Text { visible: text !== ""; text: modelData.by || ""; color: root.players8[modelData.byC] || "white"; font.pixelSize: 13; font.bold: true }
+                        Text { text: modelData.chat !== undefined ? modelData.chat : modelData.join !== undefined ? modelData.join + " joined" : modelData.left !== undefined ? modelData.left + " left" : modelData.by === "" ? "" : ["", "blasted", "railed", "shorted", "tased"][modelData.w]; color: "#d8d8e0"; font.pixelSize: 13; textFormat: Text.PlainText; elide: Text.ElideRight; width: Math.min(implicitWidth, root.width * 0.4) }
+                        Text { visible: text !== ""; text: modelData.who || ""; color: root.players8[modelData.whoC] || "white"; font.pixelSize: 13; font.bold: true }
+                        Text { visible: modelData.by === "" && modelData.who !== undefined; text: "blew a fuse"; color: "#d8d8e0"; font.pixelSize: 13 }
+                    }
+                }
+            }
+        }
+        // top left: the connection, in words
+        Rectangle {
+            x: 16; y: 14; height: 24; width: netText.width + 30; radius: 5; color: "#a0101014"
+            visible: game.f !== null && game.f.net !== undefined
+            readonly property bool bad: game.f !== null && game.f.late > 700
+            Rectangle { x: 9; width: 8; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter; color: parent.bad ? root.cBad : !game.f || !game.f.net ? "white" : game.f.net.rtt > 140 || game.f.net.loss > 5 ? root.cWarn : root.cOk }
+            Text { id: netText; x: 22; anchors.verticalCenter: parent.verticalCenter; color: "#d8d8e0"; font.pixelSize: 12; text: !game.f || !game.f.net ? "" : parent.bad ? "reconnecting…" : game.f.net.path === "practice" ? "practice" : game.f.net.path === "host" ? "you're hosting" : (game.f.net.path === "direct" ? "direct" : "via relay") + " · " + Math.max(0, game.f.net.rtt) + " ms" + (game.f.net.loss > 1 ? " · " + game.f.net.loss + "% lost" : "") }
+        }
+        Text { x: 18; y: 44; visible: root.showFps; text: root.fps + " fps · " + Math.round(view.scale3d * 100) + "%" + (game.f ? " · " + game.f.interp + " ms" : ""); color: "#b0b0ba"; font.pixelSize: 11 }
+        Text { id: pickNote; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height * 0.68; color: "white"; font.pixelSize: 17; font.bold: true; opacity: 0; style: Text.Outline; styleColor: "#80000000" }
+        SequentialAnimation { id: pickShow; PropertyAction { target: pickNote; property: "opacity"; value: 1 } PauseAnimation { duration: 900 } NumberAnimation { target: pickNote; property: "opacity"; to: 0; duration: 300 } }
+        Column {      // out for a moment
+            anchors.horizontalCenter: parent.horizontalCenter; y: parent.height * 0.36; spacing: 6
+            visible: game.f !== null && !game.f.alive && !game.f.pause && root.lookN > 0
+            Text { anchors.horizontalCenter: parent.horizontalCenter; text: game.f && game.f.killer ? "Fried by " + game.f.killer : "You blew a fuse"; color: "white"; font.pixelSize: 26; font.bold: true }
+            Text { anchors.horizontalCenter: parent.horizontalCenter; text: game.f ? "Back in " + Math.ceil(game.f.back / 1000) : ""; color: "#d0d0d8"; font.pixelSize: 16 }
+        }
+
+        // the standings: while Tab is down, and between rounds
+        Rectangle {
+            anchors.centerIn: parent; width: Math.min(560, parent.width - 24); height: standings.height + 40; radius: 12; color: "#ec141418"; border.color: root.cLine
+            visible: game.f !== null && !root.menuOpen && (root.board || game.f.pause)
+            Column {
+                id: standings; x: 20; y: 20; width: parent.width - 40; spacing: 4
+                Text { text: game.f && game.f.pause && root.roster.length ? (root.roster[0].me ? "You win the round" : root.roster[0].name + " wins the round") : "Standings"; color: root.cText; font.pixelSize: 20; font.bold: true }
+                Text { visible: game.f !== null && game.f.pause; text: game.f ? "Next round in " + Math.ceil(game.f.left / 1000) : ""; color: root.cSub; font.pixelSize: 13 }
+                Item { width: 1; height: 6 }
+                Row { width: parent.width; Repeater { model: ["Player", "Zaps", "Outs", "Ping"]; Text { required property string modelData; required property int index; width: index === 0 ? parent.width - 210 : 70; horizontalAlignment: index === 0 ? Text.AlignLeft : Text.AlignRight; text: modelData; color: root.cFaint; font.pixelSize: 12 } } }
+                Repeater {
+                    model: root.roster
+                    Rectangle {
+                        required property var modelData
+                        width: standings.width; height: 30; radius: 5; color: modelData.me ? root.cRaised : "transparent"
+                        Row {
+                            anchors.verticalCenter: parent.verticalCenter; width: parent.width
+                            Row { width: parent.width - 210; spacing: 8; leftPadding: 6; Rectangle { width: 12; height: 12; radius: 3; color: root.players8[modelData.color]; anchors.verticalCenter: parent.verticalCenter } Text { text: modelData.name + (modelData.me ? " (you)" : ""); color: root.cText; font.pixelSize: 14; elide: Text.ElideRight; width: parent.width - 80; textFormat: Text.PlainText } }
+                            Text { width: 70; horizontalAlignment: Text.AlignRight; text: modelData.score; color: root.cText; font.pixelSize: 14; font.bold: true }
+                            Text { width: 70; horizontalAlignment: Text.AlignRight; text: modelData.deaths; color: root.cSub; font.pixelSize: 14 }
+                            Text { width: 64; horizontalAlignment: Text.AlignRight; text: modelData.bot ? "bot" : modelData.ping > 0 ? modelData.ping : "–"; color: root.cFaint; font.pixelSize: 13 }
+                        }
+                    }
+                }
+            }
+        }
+
+        LogosTextField {
+            id: chatField
+            visible: root.chatting
+            x: 20; width: Math.min(420, parent.width - 40); anchors.bottom: parent.bottom; anchors.bottomMargin: 110
+            placeholderText: "Say something, Enter to send"
+            Keys.onReturnPressed: chatField.done(true)
+            Keys.onEnterPressed: chatField.done(true)
+            Keys.onEscapePressed: chatField.done(false)
+            function done(say) { if (say && chatField.text.trim() !== "") root.call("command", [JSON.stringify({ do: "chat", text: chatField.text })], null); root.chatting = false; root.forceActiveFocus() }
+        }
+
+        // Esc: the game goes on around you
+        Rectangle { anchors.fill: parent; visible: root.menuOpen; color: "#a008080c"; MouseArea { anchors.fill: parent; onClicked: { root.menuOpen = false; root.forceActiveFocus() } } }
+        Rectangle {
+            anchors.centerIn: parent; visible: root.menuOpen; width: Math.min(440, parent.width - 24); height: Math.min(parent.height - 24, esc.implicitHeight + 40); radius: 12; color: root.cSurface; border.color: root.cLine; clip: true
+            MouseArea { anchors.fill: parent }
+            Flickable {
+                anchors.fill: parent; anchors.margins: 20; contentHeight: esc.implicitHeight; boundsBehavior: Flickable.StopAtBounds
+                ColumnLayout {
+                    id: esc; width: parent.width; spacing: 12
+                    Text { text: root.lobby.match ? root.lobby.match.title : "Ohmageddon"; color: root.cText; font.pixelSize: 20; font.bold: true; Layout.fillWidth: true; elide: Text.ElideRight; textFormat: Text.PlainText }
+                    Text { text: "The match goes on while this is open."; color: root.cSub; font.pixelSize: 13 }
+                    CodeRow { visible: !!root.lobby.match; Layout.fillWidth: true }
+                    Text { text: "W A S D move · Space jump · mouse aim · left click fire\nright click or F taser · 1–4, Q or wheel weapon\nTab standings · T chat"; color: root.cSub; font.pixelSize: 13; lineHeight: 1.25; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                    Slide { name: "Mouse speed"; lo: 0.2; hi: 3; value: root.sens; show: root.sens.toFixed(1); onMoved: function (v) { root.sens = Math.round(v * 10) / 10 } }
+                    Slide { name: "Field of view"; lo: 70; hi: 120; value: root.fov; show: Math.round(root.fov) + "°"; onMoved: function (v) { root.fov = Math.round(v) } }
+                    RowLayout { spacing: 6; Text { text: "Picture"; color: root.cText; font.pixelSize: 14; Layout.preferredWidth: 110 } Repeater { model: ["Auto", "Fast", "Sharp"]; Chip { required property string modelData; required property int index; text: modelData; on: root.quality === index; onClicked: { root.quality = index; root.pace(); root.keep() } } } }
+                    RowLayout { spacing: 6; Text { text: "Look up"; color: root.cText; font.pixelSize: 14; Layout.preferredWidth: 110 } Chip { text: "Mouse up"; on: !root.invert; onClicked: { root.invert = false; root.keep() } } Chip { text: "Mouse down"; on: root.invert; onClicked: { root.invert = true; root.keep() } } }
+                    RowLayout {
+                        Layout.topMargin: 6; spacing: 10
+                        LogosButton { text: root.lobby.match ? "Close match" : "Leave match"; onClicked: { root.menuOpen = false; root.command({ do: "leave" }) } }
+                        LogosButton { text: "Keep playing"; variant: LogosButton.Variant.Primary; onClicked: { root.menuOpen = false; root.forceActiveFocus() } }
+                    }
+                }
+            }
+        }
+    }
+    property bool showFps: false
+    function mine() { for (const p of root.roster) if (p.me) return p; return { color: 7 } }
+    function clock(ms) { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2) }
+
+    component Chip: Rectangle {
+        id: chip; property string text: ""; property bool on: false; signal clicked()
+        implicitWidth: chipText.implicitWidth + 24; implicitHeight: 32; radius: 16; color: on ? root.cRaised : "transparent"; border.color: on ? root.cAccent : root.cLine
+        activeFocusOnTab: true; Accessible.role: Accessible.RadioButton; Accessible.name: text; Accessible.checked: on
+        Keys.onSpacePressed: chip.clicked(); Keys.onReturnPressed: chip.clicked()
+        Text { id: chipText; anchors.centerIn: parent; text: chip.text; color: chip.on ? root.cText : root.cSub; font.pixelSize: 13 }
+        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: chip.clicked() }
+    }
+    component Slide: RowLayout {
+        id: sl; property string name: ""; property real lo: 0; property real hi: 1; property real value: 0; property string show: ""; signal moved(real v)
+        spacing: 10; Layout.fillWidth: true
+        Text { text: sl.name; color: root.cText; font.pixelSize: 14; Layout.preferredWidth: 110 }
+        Item {
+            Layout.fillWidth: true; implicitHeight: 32
+            Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 4; radius: 2; color: root.cLine }
+            Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width * (sl.value - sl.lo) / (sl.hi - sl.lo); height: 4; radius: 2; color: root.cAccent }
+            Rectangle { width: 16; height: 16; radius: 8; color: root.cText; anchors.verticalCenter: parent.verticalCenter; x: (parent.width - 16) * (sl.value - sl.lo) / (sl.hi - sl.lo) }
+            MouseArea { anchors.fill: parent; function go(x) { sl.moved(sl.lo + (sl.hi - sl.lo) * Math.max(0, Math.min(1, x / width))) } onPressed: function (e) { go(e.x) } onPositionChanged: function (e) { go(e.x) } onReleased: root.keep() }
+        }
+        Text { text: sl.show; color: root.cSub; font.pixelSize: 13; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight }
+    }
+    component CodeRow: ColumnLayout {
+        spacing: 4
+        readonly property string code: root.lobby.match ? root.lobby.match.code : ""
+        Text { text: "Match code"; color: root.cSub; font.pixelSize: 12 }
+        RowLayout {
+            spacing: 8; Layout.fillWidth: true
+            TextInput { id: codeText; text: code || "waiting for a relay…"; readOnly: true; selectByMouse: true; color: code ? root.cText : root.cFaint; font.pixelSize: 15; font.family: "monospace"; Layout.fillWidth: true; clip: true }
+            LogosButton { text: copied.running ? "Copied" : "Copy"; enabled: code !== ""; onClicked: { codeText.selectAll(); codeText.copy(); codeText.deselect(); copied.restart() } Timer { id: copied; interval: 1500 } }
+        }
+    }
+
+    // ==== the menu
+    Flickable {
+        id: menu
+        anchors.fill: parent
+        visible: root.mode !== "playing"
+        contentWidth: width; contentHeight: page.implicitHeight + 48; boundsBehavior: Flickable.StopAtBounds
+        ColumnLayout {
+            id: page
+            x: Math.max(16, (menu.width - width) / 2); y: 24; width: Math.min(980, menu.width - 32); spacing: 18
+            RowLayout {
+                Layout.fillWidth: true; spacing: 14
+                Image { source: "icon.png"; sourceSize.width: 112; sourceSize.height: 112; Layout.preferredWidth: 56; Layout.preferredHeight: 56 }
+                ColumnLayout {
+                    spacing: 2; Layout.fillWidth: true
+                    Text { text: "Ohmageddon"; color: root.cText; font.pixelSize: 30; font.bold: true }
+                    Text { text: "An electric arena for up to eight. Join a match, or start one."; color: root.cSub; font.pixelSize: 14; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                }
+            }
+            Rectangle {      // what went wrong, if anything
+                Layout.fillWidth: true; visible: root.note !== ""; implicitHeight: noteText.implicitHeight + 22; radius: 8; color: "#22ef6f6c"; border.color: root.cBad
+                Text { id: noteText; x: 14; y: 11; width: parent.width - 60; text: root.sentence(root.note); color: root.cText; font.pixelSize: 14; wrapMode: Text.Wrap; textFormat: Text.PlainText }
+                Text { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; text: "✕"; color: root.cSub; font.pixelSize: 15; Accessible.name: "Dismiss"; MouseArea { anchors.fill: parent; anchors.margins: -12; cursorShape: Qt.PointingHandCursor; onClicked: root.note = "" } }
+            }
+            GridLayout {
+                Layout.fillWidth: true; columns: root.narrow ? 1 : 2; columnSpacing: 18; rowSpacing: 18
+                // -- who's playing
+                Rectangle {
+                    Layout.fillWidth: true; Layout.alignment: Qt.AlignTop; Layout.preferredWidth: 580; implicitHeight: list.implicitHeight + 36; radius: 12; color: root.cSurface; border.color: root.cLine
+                    ColumnLayout {
+                        id: list; x: 18; y: 18; width: parent.width - 36; spacing: 10
+                        RowLayout { Layout.fillWidth: true; Text { text: "Open matches"; color: root.cText; font.pixelSize: 18; font.bold: true; Layout.fillWidth: true } Rectangle { width: 8; height: 8; radius: 4; color: root.lobby.relaysUp > 0 ? root.cOk : root.cWarn } Text { text: root.lobby.relaysUp > 0 ? root.lobby.relaysUp + (root.lobby.relaysUp === 1 ? " relay" : " relays") : "looking for relays"; color: root.cSub; font.pixelSize: 12 } }
+                        Repeater {
+                            model: root.lobby.rooms
+                            Rectangle {
+                                id: row; required property var modelData; readonly property bool full: modelData.players >= modelData.max
+                                Layout.fillWidth: true; implicitHeight: 62; radius: 8; color: hov.hovered ? root.cRaised : root.cBg; border.color: root.cLine
+                                HoverHandler { id: hov }
+                                RowLayout {
+                                    anchors.fill: parent; anchors.margins: 12; spacing: 12
+                                    ColumnLayout { spacing: 2; Layout.fillWidth: true; Text { text: row.modelData.name; color: root.cText; font.pixelSize: 15; font.bold: true; elide: Text.ElideRight; Layout.fillWidth: true; textFormat: Text.PlainText } Text { text: row.modelData.info; color: root.cSub; font.pixelSize: 12; elide: Text.ElideRight; Layout.fillWidth: true; textFormat: Text.PlainText } }
+                                    Text { text: row.modelData.players + "/" + row.modelData.max; color: row.full ? root.cFaint : root.cText; font.pixelSize: 15; Accessible.name: row.modelData.players + " of " + row.modelData.max + " players" }
+                                    Text { text: row.modelData.ping >= 0 ? row.modelData.ping + " ms" : ""; color: row.modelData.ping < 80 ? root.cOk : row.modelData.ping < 160 ? root.cWarn : root.cBad; font.pixelSize: 13; Layout.preferredWidth: 52; horizontalAlignment: Text.AlignRight }
+                                    LogosButton { text: row.full ? "Full" : "Join"; enabled: !row.full && root.mode === "menu"; variant: enabled ? LogosButton.Variant.Primary : LogosButton.Variant.Secondary; onClicked: root.act({ do: "join", id: row.modelData.id }) }
+                                }
+                            }
+                        }
+                        ColumnLayout {      // nobody yet
+                            visible: root.lobby.rooms.length === 0; Layout.fillWidth: true; Layout.topMargin: 14; Layout.bottomMargin: 14; spacing: 6
+                            Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: root.lobby.relaysUp > 0 ? "Nobody is playing right now." : "Looking for relays…"; color: root.cText; font.pixelSize: 15 }
+                            Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; color: root.cSub; font.pixelSize: 13; text: root.lobby.relaysUp > 0 ? "Start a match: it shows up here for everyone, and bots keep you company until somebody joins." : "Relays introduce players to each other. The first time this can take a minute or two; after that they're remembered. You can practise meanwhile." }
+                        }
+                    }
+                }
+                // -- play
+                ColumnLayout {
+                    Layout.fillWidth: true; Layout.alignment: Qt.AlignTop; Layout.preferredWidth: 360; spacing: 18
+                    Rectangle {
+                        Layout.fillWidth: true; implicitHeight: play.implicitHeight + 36; radius: 12; color: root.cSurface; border.color: root.cLine
+                        ColumnLayout {
+                            id: play; x: 18; y: 18; width: parent.width - 36; spacing: 12
+                            Text { text: "Your name"; color: root.cSub; font.pixelSize: 12 }
+                            LogosTextField { id: nameField; Layout.fillWidth: true; placeholderText: "Player"; onTextChanged: if (root.lobbyIn) nameWait.restart() }
+                            Timer { id: nameWait; interval: 500; onTriggered: root.saveName() }
+                            RowLayout { spacing: 6; Chip { text: "Open to all"; on: !root.priv; onClicked: root.priv = false } Chip { text: "Friends only"; on: root.priv; onClicked: root.priv = true } }
+                            RowLayout { spacing: 6; Text { text: "Bots"; color: root.cText; font.pixelSize: 14 } Repeater { model: [0, 3, 5]; Chip { required property int modelData; text: modelData === 0 ? "None" : modelData === 3 ? "A few" : "Many"; on: root.bots === modelData; onClicked: root.bots = modelData } } }
+                            LogosButton { Layout.fillWidth: true; text: "Start a match"; enabled: root.mode === "menu"; variant: root.lobby.rooms.length ? LogosButton.Variant.Secondary : LogosButton.Variant.Primary; onClicked: root.act({ do: "host", "private": root.priv, bots: root.bots === 0 ? 0 : root.bots }) }
+                            LogosButton { Layout.fillWidth: true; text: "Practise against bots"; enabled: root.mode === "menu"; onClicked: root.act({ do: "practice", bots: 5 }) }
+                            Rectangle { Layout.fillWidth: true; height: 1; color: root.cLine }
+                            Text { text: "Got a code from a friend?"; color: root.cSub; font.pixelSize: 12 }
+                            RowLayout { Layout.fillWidth: true; spacing: 8; LogosTextField { id: codeField; Layout.fillWidth: true; placeholderText: "XXXX-XXXX-…" } LogosButton { text: "Join"; enabled: codeField.text.trim() !== "" && root.mode === "menu"; onClicked: root.act({ do: "code", code: codeField.text }) } }
+                        }
+                    }
+                    // -- the relay
+                    Rectangle {
+                        Layout.fillWidth: true; implicitHeight: rel.implicitHeight + 36; radius: 12; color: root.cSurface; border.color: root.cLine
+                        readonly property var r: root.lobby.relay || ({})
+                        id: relCard
+                        ColumnLayout {
+                            id: rel; x: 18; y: 18; width: parent.width - 36; spacing: 10
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text { text: "Run a relay"; color: root.cText; font.pixelSize: 16; font.bold: true; Layout.fillWidth: true }
+                                Rectangle {
+                                    id: sw; width: 46; height: 26; radius: 13; color: relCard.r.on ? root.cAccent : root.cRaised; border.color: root.cLine; activeFocusOnTab: true; Accessible.role: Accessible.CheckBox; Accessible.name: "Run a relay"; Accessible.checked: !!relCard.r.on
+                                    function flip() { root.command({ do: "relay", on: !relCard.r.on, port: parseInt(portField.text) || 47700 }, function (x) { root.relayNote = x && !x.ok ? root.sentence(x.error) : "" }) }
+                                    Keys.onSpacePressed: flip()
+                                    Rectangle { width: 20; height: 20; radius: 10; y: 3; x: relCard.r.on ? 23 : 3; color: "white"; Behavior on x { NumberAnimation { duration: 120 } } }
+                                    MouseArea { anchors.fill: parent; anchors.margins: -8; cursorShape: Qt.PointingHandCursor; onClicked: sw.flip() }
+                                }
+                            }
+                            Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: root.cSub; font.pixelSize: 13; text: "Help other players connect while this is open. Good if the internet can reach your computer. Relays can't see what's in a game." }
+                            Text { Layout.fillWidth: true; visible: text !== ""; wrapMode: Text.Wrap; font.pixelSize: 13; color: root.relayNote !== "" || relCard.r.reach === "error" ? root.cBad : relCard.r.reach === "public" ? root.cOk : relCard.r.reach === "closed" ? root.cWarn : root.cSub
+                                text: root.relayNote !== "" ? root.relayNote : relCard.r.reach === "error" ? root.sentence(relCard.r.error) : relCard.r.reach === "public" ? "Reachable at " + relCard.r.address + ". " + relCard.r.rooms + (relCard.r.rooms === 1 ? " match" : " matches") + ", " + relCard.r.links + " players through you." : relCard.r.reach === "closed" ? "The internet can't reach it: forward UDP port " + relCard.r.port + " on your router to this computer. It works in your home network meanwhile." : relCard.r.reach === "unknown" ? "Works in your home network. No other relay is around to check whether the internet can reach it." : relCard.r.reach === "checking" ? "Checking whether the internet can reach it…" : "" }
+                            Text { text: root.relayMore ? "Fewer settings" : "Settings"; color: root.cSub; font.pixelSize: 13; font.underline: true; MouseArea { anchors.fill: parent; anchors.margins: -8; cursorShape: Qt.PointingHandCursor; onClicked: root.relayMore = !root.relayMore } }
+                            GridLayout {
+                                visible: root.relayMore; Layout.fillWidth: true; columns: 2; columnSpacing: 10; rowSpacing: 8
+                                Text { text: "UDP port"; color: root.cText; font.pixelSize: 13 } LogosTextField { id: portField; Layout.fillWidth: true; text: "47700" }
+                                Text { text: "Name"; color: root.cText; font.pixelSize: 13 } LogosTextField { id: titleField; Layout.fillWidth: true; placeholderText: "what players see" }
+                                Text { text: "Public address"; color: root.cText; font.pixelSize: 13 } LogosTextField { id: pubField; Layout.fillWidth: true; placeholderText: "found by itself" }
+                                Item { width: 1; height: 1 } LogosButton { text: "Save"; onClicked: root.command({ do: "relay", port: parseInt(portField.text) || 47700, title: titleField.text, "public": pubField.text.trim() }, function (x) { root.relayNote = x && !x.ok ? root.sentence(x.error) : "" }) }
+                                Text { text: "Add a relay"; color: root.cText; font.pixelSize: 13 } RowLayout { Layout.fillWidth: true; LogosTextField { id: addField; Layout.fillWidth: true; placeholderText: "host:port" } LogosButton { text: "Add"; enabled: addField.text.trim() !== ""; onClicked: root.command({ do: "addRelay", at: addField.text.trim() }, function (x) { root.relayNote = x && !x.ok ? root.sentence(x.error) : ""; if (x && x.ok) addField.text = "" }) } }
+                            }
+                            Repeater { model: root.relayMore ? root.lobby.relays : []; RowLayout { required property var modelData; Layout.fillWidth: true; Rectangle { width: 7; height: 7; radius: 4; color: modelData.up ? root.cOk : root.cFaint } Text { text: modelData.name || modelData.at; color: root.cText; font.pixelSize: 12; Layout.fillWidth: true; elide: Text.ElideRight; textFormat: Text.PlainText } Text { text: modelData.mine ? "yours" : modelData.up ? modelData.rtt + " ms" : "no answer"; color: root.cSub; font.pixelSize: 12 } } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Rectangle {      // on the way in
+        anchors.fill: parent; visible: root.mode === "joining"; color: "#c0101014"
+        MouseArea { anchors.fill: parent }
+        ColumnLayout { anchors.centerIn: parent; spacing: 14; Text { Layout.alignment: Qt.AlignHCenter; text: "Connecting…"; color: root.cText; font.pixelSize: 20; font.bold: true } Text { Layout.alignment: Qt.AlignHCenter; text: "Straight to the host if your networks allow it, through a relay if not."; color: root.cSub; font.pixelSize: 13 } LogosButton { Layout.alignment: Qt.AlignHCenter; text: "Cancel"; onClicked: root.command({ do: "leave" }) } }
+    }
+    property bool priv: false; property int bots: 3; property bool relayMore: false; property string relayNote: ""
+    function sentence(s) { s = String(s || ""); return s === "" ? "" : s.charAt(0).toUpperCase() + s.slice(1) + (/[.!?]$/.test(s) ? "" : ".") }
+    function saveName() { if (nameField.text !== root.lobby.name) root.call("command", [JSON.stringify({ do: "name", name: nameField.text })], null) }
+    function act(c) { root.note = ""; nameWait.stop(); const go = function () { root.command(c, function (r) { if (r && !r.ok) root.note = r.error; root.forceActiveFocus() }) }; if (nameField.text !== root.lobby.name) root.call("command", [JSON.stringify({ do: "name", name: nameField.text })], go); else go() }
+}

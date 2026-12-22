@@ -98,4 +98,6 @@ private:
 struct Way { int to; float cost; bool jump, pad; };
 struct Ways { std::vector<V3> at; std::vector<std::vector<Way>> out; };
 const Ways& ways();
+int nearestPlace(V3 p);
+std::vector<int> wayTo(int from, int to);        // the next step is at the back
 }
