@@ -90,8 +90,7 @@ void Match::fillBots() {
 
 void Match::input(int id, const Cmd& c) {
     if (id < 0 || id >= kMaxPlayers || !p_[id].used || p_[id].bot) return;
-    Player& p = p_[id]; const uint32_t top = p.cmds.empty() ? p.last.seq : p.cmds.back().seq; if ((int32_t)(c.seq - top) <= 0) return;
-    Cmd k = c; if (!std::isfinite(k.yaw) || !std::isfinite(k.pitch)) return; k.yaw = wrap(std::fmod(k.yaw, 2 * (float)M_PI)); k.pitch = std::clamp(k.pitch, -1.54f, 1.54f); p.cmds.push_back(k); while (p.cmds.size() > 30) p.cmds.pop_front();
+    Cmd k = c; if (!std::isfinite(k.yaw) || !std::isfinite(k.pitch)) return; k.yaw = wrap(std::fmod(k.yaw, 2 * (float)M_PI)); k.pitch = std::clamp(k.pitch, -1.54f, 1.54f); p_[id].hands.add(k);
 }
 
 void Match::spawn(Player& p) {
@@ -102,9 +101,8 @@ void Match::spawn(Player& p) {
 }
 
 V3 Match::seenAt(const Player& t, uint32_t when) const {       // where this one was on the shooter's screen (at most 300 ms ago)
-    const int64_t w = std::clamp<int64_t>((int64_t)when, now_ - 300, now_); const Player::Past* a = nullptr;
-    for (const auto& q : t.past) { if (q.t >= w) { if (!a || !a->alive || !q.alive || q.t == a->t || (q.p - a->p).len() > 3) return q.p; const float k = (float)(w - a->t) / (float)(q.t - a->t); return a->p + (q.p - a->p) * k; } a = &q; }
-    return t.b.p;
+    const int64_t w = std::clamp<int64_t>((int64_t)when, now_ - 300, now_); const auto q = t.past.at((double)w); if (!q || w > t.past.last().t) return t.b.p;
+    return !q.a->alive || !q.b->alive || (q.b->p - q.a->p).len() > 3 ? q.b->p : q.a->p + (q.b->p - q.a->p) * q.k;
 }
 
 void Match::hurt(Player& t, int by, int dmg, uint8_t weapon, V3 push, V3 from, int shock) {
@@ -116,7 +114,7 @@ void Match::hurt(Player& t, int by, int dmg, uint8_t weapon, V3 push, V3 from, i
     const int sh = std::min(t.shield, dmg * 2 / 3); t.shield -= sh; t.hp -= dmg - sh; if (by >= 0 && by != t.id) { t.lastHitBy = by; t.lastHitAt = now_; }
     { Event& e = ev(eHurt, t.b.p, t.id, by, dmg); e.q = from; } if (by >= 0 && by != t.id) ev(eHit, t.b.p, by, t.id, dmg);
     if (t.hp > 0) return;
-    t.alive = false; t.deaths++; t.streak = 0; t.back = now_ + 2200; t.cmds.clear();
+    t.alive = false; t.deaths++; t.streak = 0; t.back = now_ + 2200; t.hands.clear();
     const int k = by == t.id && t.lastHitBy >= 0 && now_ - t.lastHitAt < 4000 ? t.lastHitBy : by;
     if (k >= 0 && k != t.id) { p_[k].score++; p_[k].streak++; } else t.score--;
     kills_.push_back({k, t.id, weapon}); ev(eBlast, t.b.p + V3{0, 0.9f, 0}, k, t.id, 2);
@@ -159,7 +157,7 @@ void Match::run(Player& p, const Cmd& c) {
     if (c.buttons & kFire) fire(p, c);
 }
 
-void Match::newRound() { pause_ = false; round_++; ends_ = now_ + r_.roundMs; shots_.clear(); items_ = (1u << kItems) - 1; for (auto& p : p_) if (p.used) { p.score = p.deaths = p.streak = 0; p.alive = false; p.back = now_; p.cmds.clear(); } }
+void Match::newRound() { pause_ = false; round_++; ends_ = now_ + r_.roundMs; shots_.clear(); items_ = (1u << kItems) - 1; for (auto& p : p_) if (p.used) { p.score = p.deaths = p.streak = 0; p.alive = false; p.back = now_; p.hands.clear(); } }
 
 std::vector<int> Match::order() const { std::vector<int> v; for (auto& p : p_) if (p.used) v.push_back(p.id); std::sort(v.begin(), v.end(), [&](int a, int b) { return p_[a].score != p_[b].score ? p_[a].score > p_[b].score : p_[a].deaths != p_[b].deaths ? p_[a].deaths < p_[b].deaths : a < b; }); return v; }
 
@@ -169,21 +167,16 @@ void Match::step(int64_t now) {
     if (now_ >= ends_) { if (pause_) newRound(); else { pause_ = true; ends_ = now_ + r_.pauseMs; } }
     if (now_ % 500 < 17) fillBots();
     for (auto& p : p_) if (p.used) {
-        if (!p.alive) { p.credit = 0; if (now_ >= p.back && !pause_) spawn(p); else { while (!p.cmds.empty()) { p.last = p.cmds.front(); p.cmds.pop_front(); } continue; } }
-        if (p.bot) { const Cmd c = think(p); run(p, c); p.last = c; }
-        else {
-            // The player's own ticks, as they come: usually one, two after a hiccup, never more than time allows.
-            p.credit = std::min(p.credit + 1.0, 12.0); int n = 0;
-            while (!p.cmds.empty() && p.credit >= 0.5 && n < 4 && p.alive) { const Cmd c = p.cmds.front(); p.cmds.pop_front(); run(p, c); p.last = c; p.credit -= 1; n++; if (p.cmds.size() < 3) break; }
-            if (n) p.heard = now_; else if (p.alive && now_ - p.heard > 250) { Cmd c; c.seq = p.last.seq; c.yaw = p.yaw; c.pitch = p.pitch; c.weapon = p.weapon; run(p, c); }      // gone quiet: the world goes on without their hands
-        }
+        if (!p.alive) { if (now_ >= p.back && !pause_) { p.hands.rest(); spawn(p); } else { p.hands.skip(); continue; } }
+        if (p.bot) { const Cmd c = think(p); run(p, c); p.hands.did(c); }
+        else if (!p.hands.run(now_, [&](const Cmd& c) { run(p, c); return p.alive; }) && p.alive) { Cmd c; c.yaw = p.yaw; c.pitch = p.pitch; c.weapon = p.weapon; run(p, c); }      // gone quiet: the world goes on without their hands
         for (int i = 0; i < kItems; i++) if (p.alive && (items_ >> i & 1)) {
             const MapItem& k = kItem[i]; const float dx = p.b.p.x - k.x, dz = p.b.p.z - k.z; if (dx * dx + dz * dz > 1.2f || std::fabs(p.b.p.y - k.y) > 1.3f) continue; int64_t back = 15000;
             if (k.kind == kHealth) { if (p.hp >= 100) continue; p.hp = std::min(100, p.hp + 40); } else if (k.kind == kShield) { if (p.shield >= 100) continue; p.shield = std::min(100, p.shield + 40); back = 20000; } else if (k.kind == kBigShield) { if (p.shield >= 100) continue; p.shield = 100; back = 40000; }
             else if (k.kind == kRailItem) { if (p.rails >= 10) continue; const bool had = p.owned >> kRail & 1; p.owned |= 1 << kRail; p.rails = std::min(10, p.rails + 5); if (!had && p.bot) p.weapon = kRail; back = 20000; } else { if (p.emps >= 16) continue; p.owned |= 1 << kEmp; p.emps = std::min(16, p.emps + 8); if (p.bot && p.weapon == kBlaster) p.weapon = kEmp; }
             items_ &= ~(1u << i); itemBack_[i] = now_ + back; ev(ePickup, {k.x, k.y + 0.7f, k.z}, p.id, i, k.kind);
         }
-        p.past.push_back({now_, p.b.p, p.alive}); while (p.past.size() > 30) p.past.pop_front();
+        p.past.add({now_, p.b.p, p.alive});
     }
     for (int i = 0; i < kItems; i++) if (!(items_ >> i & 1) && now_ >= itemBack_[i]) items_ |= 1u << i;
     for (auto& s : shots_) if (!s.dead) {
@@ -241,7 +234,7 @@ int nearestPlace(V3 p) { return nearest(ways(), p); }
 std::vector<int> wayTo(int a, int z) { return route(ways(), a, z); }
 
 Cmd Match::think(Player& p) {
-    const Ways& w = ways(); Cmd c; c.seq = p.last.seq + 1; c.seen = (uint32_t)now_; c.weapon = p.weapon; const V3 eye = p.b.p + V3{0, kEye, 0};
+    const Ways& w = ways(); Cmd c; c.seq = p.hands.last().seq + 1; c.seen = (uint32_t)now_; c.weapon = p.weapon; const V3 eye = p.b.p + V3{0, kEye, 0};
     if (now_ >= p.think) {      // look around, ten times a second or so
         p.think = now_ + 90 + rnd() % 60; int foe = -1; float best = 1e9f;
         for (auto& t : p_) if (t.used && t.alive && t.id != p.id) { const V3 at = t.b.p + V3{0, 1.1f, 0}, d = at - eye; const float l = d.len(); const bool front = d.unit().dot(facing(p.yaw, p.pitch)) > 0.25f || l < 6 || t.id == p.foe || (t.id == p.lastHitBy && now_ - p.lastHitAt < 1500); if (!front || !clear(eye, at)) continue; const float k = l + (t.id == p.foe ? -6 : 0); if (k < best) { best = k; foe = t.id; } }

@@ -3,7 +3,7 @@
 // we read how far the pointer went and put it back. Works on X11; elsewhere (Wayland, macOS) it says no
 // and the view looks around another way.
 #include <memory>
-namespace arena {
+namespace gk::rt {
 class Pointer {
 public:
     Pointer(); ~Pointer();

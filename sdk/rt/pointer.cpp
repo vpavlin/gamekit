@@ -1,7 +1,7 @@
 #include "pointer.h"
 #include <cstdlib>
 #include <dlfcn.h>
-namespace arena {
+namespace gk::rt {
 // The few calls we need, found at run time: no build dependency, and no X11 is simply "no".
 struct Pointer::X {
     void* lib = nullptr; void* d = nullptr; unsigned long root = 0;

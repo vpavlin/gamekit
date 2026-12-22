@@ -51,7 +51,7 @@ static void taser() {
 static void fairPlay() {
     Rules r; r.bots = 0; Match m(9, r); const int a = m.join("Ada"); int64_t now = 1000; for (int i = 0; i < 5; i++) m.step(now += 16); m.at(a).b = Body(); m.at(a).b.p = {-14, 0.01f, -17}; m.at(a).b.ground = true; uint32_t s = 0; Cmd c; c.yaw = (float)M_PI / 2; c.buttons = kFwd;
     for (int i = 0; i < 60; i++) { for (int k = 0; k < 5; k++) { c.seq = ++s; m.input(a, c); } m.step(now += 16); } CHECK(m.at(a).b.p.x + 14 < kRun * 1.35f, "five times the ticks runs %.1f m in a second", m.at(a).b.p.x + 14);
-    c.yaw = NAN; c.seq = ++s; m.input(a, c); c.yaw = 1e30f; c.pitch = INFINITY; c.seq = ++s; m.input(a, c); m.step(now += 16); CHECK(std::isfinite(m.at(a).b.p.x) && std::isfinite(m.at(a).yaw), "NaN got in"); c.yaw = 0; c.pitch = 0; c.seq = 3; const size_t q = m.at(a).cmds.size(); m.input(a, c); CHECK(m.at(a).cmds.size() == q, "an old tick was taken"); m.input(99, c); m.input(-1, c);
+    c.yaw = NAN; c.seq = ++s; m.input(a, c); c.yaw = 1e30f; c.pitch = INFINITY; c.seq = ++s; m.input(a, c); m.step(now += 16); CHECK(std::isfinite(m.at(a).b.p.x) && std::isfinite(m.at(a).yaw), "NaN got in"); c.yaw = 0; c.pitch = 0; c.seq = 3; const size_t q = m.at(a).hands.waiting(); m.input(a, c); CHECK(m.at(a).hands.waiting() == q, "an old tick was taken"); m.input(99, c); m.input(-1, c);
 }
 static void bots() {
     Rules r; r.bots = 6; r.goal = 20; Match m(4, r); const int me = m.join("Ada"); int64_t now = 1000; int kills = 0, falls = 0, rounds = 0, stuck = 0, picks = 0; std::vector<V3> was(kMaxPlayers); float far = 0; const auto t = std::chrono::steady_clock::now(); int n = 0; std::vector<int> by(5, 0); bool pause = false; float walked = 0; int samples = 0;

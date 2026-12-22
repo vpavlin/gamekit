@@ -13,7 +13,7 @@ logos_module(
     NAME ohmageddon_core
     SOURCES
         src/ohmageddon_core_impl.h src/ohmageddon_core_impl.cpp
-        src/arena.h src/arena.cpp src/arena_map.h src/play.h src/play.cpp src/game.h src/game.cpp src/pointer.h src/pointer.cpp
+        src/arena.h src/arena.cpp src/arena_map.h src/play.h src/play.cpp src/game.h src/game.cpp
         ${RT_SOURCES}
     INCLUDE_DIRS src rt lib
     EXTERNAL_LIBS libp2p

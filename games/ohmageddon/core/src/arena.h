@@ -3,6 +3,7 @@
 // move() on their own body too, so your own steps are instant and the host only confirms them.
 // No clocks, no threads, no network here: time comes in.
 #include "arena_map.h"
+#include "feel.h"
 #include <cmath>
 #include <cstdint>
 #include <deque>
@@ -47,9 +48,9 @@ bool clear(V3 a, V3 b);                                             // can a see
 struct Player {
     int id = -1; bool used = false, bot = false, alive = false; std::string name; uint8_t color = 0;
     Body b; float yaw = 0, pitch = 0; int hp = 100, shield = 0; uint8_t weapon = kBlaster, owned = kAlways; int rails = 0, emps = 0;
-    int score = 0, deaths = 0, streak = 0; int64_t back = 0, ready = 0, safe = 0, heard = 0; int ping = 0; int lastHitBy = -1; int64_t lastHitAt = 0, grit = 0;       // grit: until then no new shock
-    std::deque<Cmd> cmds; Cmd last; double credit = 0;               // steps it may still take: nobody runs faster than time
-    struct Past { int64_t t; V3 p; bool alive; }; std::deque<Past> past;
+    int score = 0, deaths = 0, streak = 0; int64_t back = 0, ready = 0, safe = 0; int ping = 0; int lastHitBy = -1; int64_t lastHitAt = 0, grit = 0;       // grit: until then no new shock
+    gk::rt::Hands<Cmd> hands;
+    struct Past { int64_t t; V3 p; bool alive; }; gk::rt::Track<Past> past{30};
     // bots
     int node = -1, goal = -1; std::vector<int> path; int64_t think = 0, stuckAt = 0, strafeAt = 0, sawAt = 0; V3 stuckP; int foe = -1, strafe = 0; float aimX = 0, aimY = 0, skill = 0.5f;
 };

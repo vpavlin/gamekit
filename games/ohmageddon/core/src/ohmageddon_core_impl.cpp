@@ -4,8 +4,8 @@
 #include <mutex>
 
 struct OhmageddonCorePrivate {
-    std::mutex m; std::unique_ptr<arena::Game> g;
-    arena::Game& game(OhmageddonCoreImpl* i, const std::string& dir) { (void)i; std::lock_guard<std::mutex> l(m); if (!g) g = std::make_unique<arena::Game>(dir, gk::rt::libp2pNode(false)); return *g; }
+    std::mutex m; std::unique_ptr<gk::rt::Room> g;
+    gk::rt::Room& game(OhmageddonCoreImpl* i, const std::string& dir) { (void)i; std::lock_guard<std::mutex> l(m); if (!g) g = std::make_unique<gk::rt::Room>(arena::room(dir, gk::rt::libp2pNode(false))); return *g; }
 };
 OhmageddonCoreImpl::OhmageddonCoreImpl() : d(new OhmageddonCorePrivate) {}
 OhmageddonCoreImpl::~OhmageddonCoreImpl() { delete d; }

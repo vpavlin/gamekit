@@ -20,10 +20,10 @@ public:
     // The menu: open matches, relays, this player's name, the relay switch, and the state we're in.
     std::string lobby();
 
-    // Host, join, leave, chat, settings: see Game::command.
+    // Host, join, leave, chat, settings: see gk::rt::Room::command.
     std::string command(const std::string& commandJson);
 
-    // One frame: this player's hands in, the picture out. See Game::frame.
+    // One frame: this player's hands in, the picture out. See gk::rt::Room::frame and game.h.
     std::string frame(const std::string& inputJson);
 
 private:
