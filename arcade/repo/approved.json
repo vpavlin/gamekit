@@ -322,6 +322,28 @@
   ]
  },
  {
+  "game": "ohmageddon",
+  "name": "ohmageddon",
+  "version": "0.1.0",
+  "sha256": "0e87bc198c9e131d20b54ff0d0fb2bfa5a1f56ff7406639b28b13d142a9b442a",
+  "source": "github.com/vpavlin/gamekit@54d1936ebb4b556b3e76cdd598a1ceda7c5e83b6",
+  "from": "ohmageddon-0.1.0.lgx",
+  "approved": "2026-12-22",
+  "dependencies": [
+   "ohmageddon_core"
+  ]
+ },
+ {
+  "game": "ohmageddon",
+  "name": "ohmageddon_core",
+  "version": "0.1.0",
+  "sha256": "48111de006d004284d66a2e23023f749da2aa8e3572beb5f708ba6ab7c5a0594",
+  "source": "github.com/vpavlin/gamekit@54d1936ebb4b556b3e76cdd598a1ceda7c5e83b6",
+  "from": "ohmageddon_core-0.1.0.lgx",
+  "approved": "2026-12-22",
+  "dependencies": []
+ },
+ {
   "game": "skyway",
   "name": "skyway",
   "version": "0.5.2",
