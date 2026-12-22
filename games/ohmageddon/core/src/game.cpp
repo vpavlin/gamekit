@@ -23,7 +23,7 @@ void Game::run() { while (!stop_) { net_->wait(3); std::lock_guard<std::mutex> l
 void Game::tick(int64_t now) {
     net_->poll();
     if (host_) {
-        for (int p = 1; p < 200; p++) { const PeerStats s = net_->node().stats(p); if (s.open) host_->ping(p, s.rtt); else if (p > 60) break; }
+        for (int p : net_->node().peerIds()) { const PeerStats s = net_->node().stats(p); if (s.open) host_->ping(p, s.rtt); }
         host_->poll(now); if (host_) { const int n = host_->players(); const std::string i = info(); if ((n != ad_.players || i != ad_.info) && !practice_) { ad_.players = n; ad_.info = i; net_->node().host(ad_); } }
     }
     Input in = in_; if (now - framed_ > 400) in.buttons = 0;       // the view is hidden: hands off the keys
@@ -34,7 +34,8 @@ void Game::tick(int64_t now) {
         if (FILE* f = std::fopen(tape_.c_str(), "a")) { std::fprintf(f, "%s\n", j.dump().c_str()); std::fclose(f); }
     }
     if (!log_.empty() && now - logAt_ >= 1000) {      // a line a second, for tests
-        const PeerStats s = net_->node().stats(host_ ? 1 : 0); json j = {{"t", now}, {"state", state_}, {"host", (bool)host_}, {"open", s.open}, {"direct", s.direct}, {"via", s.via.str()}, {"rtt", s.rtt}, {"loss", s.loss}, {"in", s.bytesIn}, {"out", s.bytesOut}, {"switches", s.switches}, {"fps", fps_}, {"scale", scale_}, {"frames", frames_}};
+        PeerStats s; if (!host_) s = net_->node().stats(0); else for (int p : net_->node().peerIds()) if ((s = net_->node().stats(p)).open) break;      // as host: the guest who has been here longest
+        json j = {{"t", now}, {"state", state_}, {"host", (bool)host_}, {"open", s.open}, {"direct", s.direct}, {"via", s.via.str()}, {"rtt", s.rtt}, {"loss", s.loss}, {"in", s.bytesIn}, {"out", s.bytesOut}, {"switches", s.switches}, {"fps", fps_}, {"scale", scale_}, {"frames", frames_}};
         if (me_) { j["pulled"] = me_->corrected(); j["interp"] = me_->interp(); j["score"] = me_->score(me_->me()); } if (host_) { json v = json::array(); for (int i : host_->match().order()) v.push_back({host_->match().at(i).name, host_->match().at(i).score}); j["board"] = v; }
         if (FILE* f = std::fopen(log_.c_str(), "a")) { std::fprintf(f, "%s\n", j.dump().c_str()); std::fclose(f); } logAt_ = now; frames_ = 0;
     }

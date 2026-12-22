@@ -66,6 +66,7 @@ public:
     bool send(int peer, const Bytes& b, bool reliable) { return send(peer, b.data(), b.size(), reliable); }
     PeerStats stats(int peer) const;
     int peers() const { return (int)conns_.size(); }
+    std::vector<int> peerIds() const { std::vector<int> v; for (auto& [p, c] : conns_) v.push_back(p); return v; }      // a number is never used twice
 
     // Ask other relays to knock on this port of ours from outside (relay.h: probed()). False: nobody to ask.
     bool check(uint16_t port, uint64_t nonce);
