@@ -16,6 +16,7 @@ namespace gk::rt {
 struct RelayInfo {
     Addr at; std::string name; int rtt = -1; int rooms = 0, links = 0;
     bool up = false, allowlist = false, lan = false;
+    Addr you;                            // our address as it sees it
     std::string refused;                 // why it won't list our room ("" = it does, or we don't host)
 };
 struct RoomAd { std::string game, name, info; int players = 1, max = 8; bool priv = false, open = true; };
@@ -63,7 +64,13 @@ public:
     PeerStats stats(int peer) const;
     int peers() const { return (int)conns_.size(); }
 
+    // Ask other relays to knock on this port of ours from outside (relay.h: probed()). False: nobody to ask.
+    bool check(uint16_t port, uint64_t nonce);
+    Addr outside() const;                            // our public address, if a relay out there told us
+
     void poll(int64_t now);
+    // The relay in this very process is reached at `local`; the rest of the world knows it as `pub` ({}: not at all).
+    void ownRelay(const Addr& local, const Addr& pub) { own_ = local; ownPub_ = pub; }
     void only(const char* path) { only_ = path ? path : ""; }     // tests and "why is it slow": "direct", "relay" or ""
 
 private:
@@ -114,7 +121,7 @@ private:
     std::map<std::pair<Addr, uint32_t>, std::vector<Addr>> cands_;
     std::vector<std::pair<int, std::string>> closed_;
     int64_t initSec_ = 0; int inits_ = 0;
-    std::string only_;
+    std::string only_; Addr own_, ownPub_;
 };
 
 }

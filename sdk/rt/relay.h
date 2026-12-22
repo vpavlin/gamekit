@@ -33,6 +33,7 @@ public:
     void poll(int64_t now);                  // everything waiting on the wire, and expiry
     RelayStats stats() const;
     void configure(const RelayConfig& c);    // open rooms stay
+    uint64_t probed() const { std::lock_guard<std::mutex> l(m_); return probed_; }     // the last kProbe that got in from outside
 private:
     struct Room { uint64_t id; uint8_t key[32]; std::string game, name, info; uint8_t players, max, flags; uint16_t rtt; Addr at; int64_t seen, since; std::vector<Addr> locals; };
     struct End { Addr at; double budget = 0; int64_t refill = 0; };
@@ -52,7 +53,7 @@ private:
     std::map<std::pair<Addr, uint64_t>, uint32_t> byJoin_;
     std::map<uint32_t, std::pair<int64_t, int>> work_;     // per address: signatures and lists this second
     double total_ = 0; int64_t totalAt_ = 0, sweep_ = 0;
-    RelayStats st_;
+    RelayStats st_; uint64_t probed_ = 0;
     mutable std::mutex m_;
 };
 
@@ -64,6 +65,8 @@ public:
     void stop();
     bool running() const { return (bool)relay_; }
     uint16_t port() const { return port_; }
+    uint64_t probed() const { return relay_ ? relay_->probed() : 0; }
+    void configure(const RelayConfig& c) { if (relay_) relay_->configure(c); }
     RelayStats stats() const { return relay_ ? relay_->stats() : RelayStats(); }
 private:
     std::unique_ptr<Wire> w_, p_; std::unique_ptr<Relay> relay_; std::thread t_; std::atomic<bool> stop_{false}; uint16_t port_ = 0;

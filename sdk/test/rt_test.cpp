@@ -57,6 +57,14 @@ static void houseRelay() {      // no internet at all: a relay switched on in th
     CHECK(w.until(8000, [&] { return !b.n->rooms().empty(); }), "house relay: not found"); if (b.n->rooms().empty()) return; b.n->join(b.n->rooms()[0]); CHECK(w.until(3000, [&] { return b.n->stats(0).direct; }), "house relay: not joined");
 }
 
+static void ownRelay() {      // hosting and running a relay on one machine the internet can reach
+    World w; w.relay("5.5.5.5:47700"); Box& me = w.net.box("8.8.8.1:5000"); Box& rb = w.net.box("127.0.0.1:47700"); w.relays.push_back({&rb, std::make_unique<Relay>(rb, RelayConfig())});
+    // the machine's relay answers at both its loopback and its public address
+    Box& front = w.net.box("8.8.8.1:47700"); w.net.tap = [&](const Addr& f, const Addr& t, Bytes& b) { (void)b; return !(t.ip >> 24 == 127 && f.ip != me.me.ip); }; (void)front;
+    Player a(me, 1), b(w.net.box("192.168.7.20:5000", w.net.router(Nat::Cone, "7.7.7.7")), 2); w.ps = {&a, &b}; a.n->addRelay(A("5.5.5.5:47700")); a.n->addRelay(A("127.0.0.1:47700")); a.n->ownRelay(A("127.0.0.1:47700"), A("8.8.8.1:47700")); b.n->addRelay(A("5.5.5.5:47700"));
+    a.n->host(ad()); w.run(2000); uint64_t id; Addr at; CHECK(Node::readCode(a.n->code(), id, at) && !at.isPrivate(), "a code names our loopback: %s", at.str().c_str()); CHECK(a.n->outside() == A("8.8.8.1:5000"), "outside: %s", a.n->outside().str().c_str());
+    CHECK(a.n->check(47700, 77), "nobody to ask"); w.run(300); b.n->browse("toy"); w.until(3000, [&] { return !b.n->rooms().empty(); }); if (!b.n->rooms().empty()) b.n->join(b.n->rooms()[0]); CHECK(w.until(3000, [&] { return b.n->stats(0).direct; }), "own relay: not joined");
+}
 static void failover() {
     // straight, then the straight path dies: the relay takes over; then it comes back
     World w; w.relay("5.5.5.5:47700"); w.relay("5.5.5.6:47700"); Router *h = w.net.router(Nat::Cone, "6.6.6.6"), *p = w.net.router(Nat::Cone, "7.7.7.7");
@@ -138,6 +146,6 @@ static void text() { CHECK(cleanText("  A\xE2\x80\xAE" "da\x01 \xF0\x9F\x8E\xAE\
 int main() {
     pair("both on the open internet", Nat::None, Nat::None, true); pair("host open, player at home", Nat::None, Nat::Cone, true); pair("both at home", Nat::Cone, Nat::Cone, true);
     pair("host open, player on a strict NAT", Nat::None, Nat::Symmetric, true); pair("strict NAT at both ends", Nat::Symmetric, Nat::Symmetric, false); pair("home and strict NAT", Nat::Cone, Nat::Symmetric, false); pair("both at home, 5% loss", Nat::Cone, Nat::Cone, true, 0.05); pair("strict at both ends, 5% loss", Nat::Symmetric, Nat::Symmetric, false, 0.05);
-    lan(); houseRelay(); failover(); reliable(); trust(); codesAndLimits(); many(); hostile(); text();
+    lan(); houseRelay(); ownRelay(); failover(); reliable(); trust(); codesAndLimits(); many(); hostile(); text();
     printf(fails ? "FAILED (%d of %d checks)\n" : "ok (%d failures, %d checks)\n", fails, checks); return fails ? 1 : 0;
 }

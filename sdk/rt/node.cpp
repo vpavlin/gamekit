@@ -69,7 +69,8 @@ int Node::listedOn() const { int n = 0; for (auto& [a, r] : relays_) if (r.hostO
 
 void Node::sendAd(RelayState& r) {
     Writer b; b.str(ad_->game, kGameMax).str(ad_->name, kNameMax).str(ad_->info, kInfoMax).u8((uint8_t)ad_->players).u8((uint8_t)ad_->max).u8((uint8_t)((ad_->priv ? kRoomPrivate : 0) | (ad_->open ? kRoomOpen : 0))).u16((uint16_t)std::max(0, r.i.rtt));
-    std::vector<Addr> l; for (auto& a : w_.locals()) if (a.isPrivate() && l.size() < 4) l.push_back(a);
+    std::vector<Addr> l; for (auto& a : w_.locals()) if (a.isPrivate() && l.size() < 3) l.push_back(a);
+    if (r.i.at == own_) { Addr o = outside(); if (!o.ok() && ownPub_.ok() && !w_.locals().empty()) o = Addr{ownPub_.ip, w_.locals()[0].port}; if (o.ok()) l.push_back(o); }      // our own relay sees us from inside: tell it where others do
     b.u8((uint8_t)l.size()); for (auto& a : l) b.addr(a);
     Writer m; m.u64(r.cookie).raw(b.b.data(), b.b.size()); uint8_t sig[64]; crypto_sign_detached(sig, nullptr, m.b.data(), m.b.size(), sk_);
     Writer w = asked(kHost, r); w.raw(pk_, 32).raw(sig, 64).raw(b.b.data(), b.b.size()); to(r.i.at, w); r.hosted = now_;
@@ -77,9 +78,11 @@ void Node::sendAd(RelayState& r) {
 
 std::string Node::code() const {
     if (!ad_) return "";
-    const RelayState* b = nullptr; for (auto& [a, r] : relays_) if (r.hostOk && now_ - r.hostOk < 7000 && (!b || (b->i.lan && !r.i.lan) || (b->i.lan == r.i.lan && r.i.rtt < b->i.rtt))) b = &r;
+    auto pub = [&](const RelayState& r) { if (r.i.at != own_) return r.i.at; if (ownPub_.ok()) return ownPub_; Addr h; for (auto& a : w_.locals()) if (a.isPrivate()) { h = Addr{a.ip, own_.port}; break; } return h; };      // at least good in this house
+    auto lanOnly = [&](const RelayState& r) { return pub(r).isPrivate(); };
+    const RelayState* b = nullptr; for (auto& [a, r] : relays_) if (r.hostOk && now_ - r.hostOk < 7000 && pub(r).ok() && (!b || (lanOnly(*b) && !lanOnly(r)) || (lanOnly(*b) == lanOnly(r) && r.i.rtt < b->i.rtt))) b = &r;
     if (!b) return "";
-    Writer w; w.u64(roomId(pk_, ad_->game)).u32(b->i.at.ip).u16(b->i.at.port); w.u8(check8(w.b.data(), 14));
+    Writer w; w.u64(roomId(pk_, ad_->game)).u32(pub(*b).ip).u16(pub(*b).port); w.u8(check8(w.b.data(), 14));
     std::string s; uint32_t acc = 0; int bits = 0; int n = 0;
     for (uint8_t c : w.b) { acc = acc << 8 | c; bits += 8; while (bits >= 5) { bits -= 5; if (n && n % 4 == 0) s += '-'; s += kB32[acc >> bits & 31]; n++; } }
     return s;      // 15 bytes: 24 letters, 6 groups of 4
@@ -95,6 +98,12 @@ bool Node::readCode(const std::string& s, uint64_t& id, Addr& relay) {
     if (n != 24 || b.size() != 15 || b[14] != check8(b.data(), 14)) return false;
     Reader r(b); id = r.u64(); relay.ip = r.u32(); relay.port = r.u16(); return relay.ok();
 }
+
+bool Node::check(uint16_t port, uint64_t nonce) {
+    int k = 0; for (RelayState* r : near(16)) { if (r->i.you.isPrivate() || r->i.at.isPrivate() || r->i.at.ip == r->i.you.ip || k >= 3) continue; Writer w = asked(kCheck, *r); w.u64(nonce).u16(port); pad(w, 64); to(r->i.at, w); k++; }
+    return k > 0;
+}
+Addr Node::outside() const { for (auto& [a, r] : relays_) if (r.i.up && r.i.you.ok() && !r.i.you.isPrivate() && !a.isPrivate()) return r.i.you; return {}; }
 
 // ---- joining
 
@@ -143,13 +152,13 @@ void Node::on(const Addr& from, const Bytes& b) {
     Reader r(b.data() + 3, b.size() - 3);
     if (t >= kInit) { onPeer(from, Path{false, from}, b.data(), b.size()); return; }
     if (t == kHelloOk) {
-        const uint64_t n = r.u64(), c = r.u64(); r.addr(); const uint8_t proto = r.u8(), fl = r.u8(); const int rooms = r.u16(), links = r.u16(); const std::string name = r.str(kNameMax); if (!r.ok) return;
+        const uint64_t n = r.u64(), c = r.u64(); const Addr you = r.addr(); const uint8_t proto = r.u8(), fl = r.u8(); const int rooms = r.u16(), links = r.u16(); const std::string name = r.str(kNameMax); if (!r.ok) return;
         RelayState* s = relay(from);
         if (!s) { if (n != shoutNonce_ || !shoutNonce_ || now_ - shout_ > 3000 || relays_.size() >= 64) return; s = &relays_[from]; s->i.at = from; s->i.lan = true; s->nonce = n; s->asked = shout_; }
         if (n != s->nonce && n != 0) return;
         if (n) { const int rtt = (int)(now_ - s->asked); s->i.rtt = s->i.rtt < 0 ? rtt : (s->i.rtt * 3 + rtt) / 4; s->nonce = 0; }
         else if (!s->answered && !s->asked) return;
-        s->cookie = c; s->answered = now_; s->tries = 0; s->i.up = proto == kProto; s->i.name = cleanText(name, kNameMax); s->i.rooms = rooms; s->i.links = links; s->i.allowlist = fl & kRelayAllowlist; return;
+        s->cookie = c; s->i.you = you; s->answered = now_; s->tries = 0; s->i.up = proto == kProto; s->i.name = cleanText(name, kNameMax); s->i.rooms = rooms; s->i.links = links; s->i.allowlist = fl & kRelayAllowlist; return;
     }
     RelayState* s = relay(from); if (!s) return;      // the rest only from relays we asked
     if (t == kData) { const uint32_t link = r.u32(); if (r.ok && r.left() > 3) { Path p{true, from}; p.link = link; onPeer(from, p, b.data() + 7, b.size() - 7); } return; }
@@ -172,7 +181,7 @@ void Node::on(const Addr& from, const Bytes& b) {
         const uint32_t link = r.u32(); uint8_t key[32]; r.raw(key, 32); const int k = r.u8(); std::vector<Addr> v; for (int i = 0; i < k && i < 6; i++) v.push_back(r.addr());
         if (!r.ok || roomId(key, c.game) != c.room) { c.joinWhy = "the relay answered with another room"; return; }      // a relay can't pass itself off as the host
         std::memcpy(c.hkey, key, 32); Path like{true, from}; like.link = link; Path* p = find(c, like, true); if (p) { p->dead = false; p->since = now_; }
-        for (size_t i = 0; i < v.size(); i++) if (i == 0 || v[i].isPrivate()) addDirect(c, v[i]);
+        for (size_t i = 0; i < v.size(); i++) if (i == 0 || v[i].isPrivate() || v[0].ip >> 24 == 127) addDirect(c, v[i]);
         c.initAt = 0; tick(c); return;
     }
     if (t == kPeer) {
@@ -356,7 +365,7 @@ void Node::poll(int64_t now) {
     }
     if (!browse_.empty()) {
         if (!listNonce_) listNonce_ = (uint64_t)randombytes_random() << 32 | randombytes_random();
-        for (RelayState* r : near(16)) if (!r->listed || now - r->listed >= (r->listOk && now - r->listOk < 5000 ? 1500 : 350)) { r->listed = now; Writer w = asked(kList, *r); w.u64(listNonce_).str(browse_, kGameMax).u8(0); pad(w, 1000); to(r->i.at, w); }
+        for (RelayState* r : near(16)) if (!r->listed || now - r->listed >= (r->listOk && now - r->listOk < 5000 ? (rooms_.empty() ? 600 : 1500) : 350)) { r->listed = now; Writer w = asked(kList, *r); w.u64(listNonce_).str(browse_, kGameMax).u8(0); pad(w, 1000); to(r->i.at, w); }
         for (auto it = rooms_.begin(); it != rooms_.end();) { auto& by = it->second.by; for (auto k = by.begin(); k != by.end();) k = now - k->second.second > 5000 ? by.erase(k) : std::next(k); it = by.empty() ? rooms_.erase(it) : std::next(it); }
     }
     if (ad_) {

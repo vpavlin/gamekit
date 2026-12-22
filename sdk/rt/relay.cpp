@@ -82,6 +82,7 @@ void Relay::on(const Addr& from, const Bytes& b, int64_t now) {
         if (!spend(me, b.size(), now)) { st_.dropped++; return; }
         l.seen = now; st_.packets++; st_.bytes += b.size(); w_.send(up ? l.b.at : l.a.at, b.data(), b.size()); return;
     }
+    if (t == kProbe) { const uint64_t n = r.u64(); if (r.ok) probed_ = n; return; }
     if (t == kHello) { if (b.size() < 96) return; r.u64(); const uint64_t n = r.u64(); hello(from, n, now); return; }
     if (t != kList && t != kHost && t != kJoin && t != kBye && t != kCheck) return;
     if (b.size() < 60) return;      // so the hello that answers a stale cookie is never bigger than the question
@@ -102,7 +103,7 @@ void Relay::on(const Addr& from, const Bytes& b, int64_t now) {
         Bytes m(b.begin() + 3, b.begin() + 3 + 8); m.insert(m.end(), b.begin() + 3 + 8 + 32 + 64, b.end());      // cookie + body: a signature is good here and now only
         if (crypto_sign_verify_detached(sig, m.data(), m.size(), key) != 0) return;
         Room q; q.game = r.str(kGameMax); q.name = cleanText(r.str(kNameMax), kNameMax); q.info = cleanText(r.str(kInfoMax), kInfoMax); q.players = r.u8(); q.max = r.u8(); q.flags = r.u8(); q.rtt = r.u16();
-        const int n = r.u8(); for (int i = 0; i < n && i < 4; i++) { const Addr a = r.addr(); if (a.isPrivate() && a.port) q.locals.push_back(a); }
+        const int n = r.u8(); for (int i = 0; i < n && i < 4; i++) { const Addr a = r.addr(); if (a.port && (a.isPrivate() || (from.ip >> 24 == 127 && a.ok()))) q.locals.push_back(a); }
         if (!r.ok || q.game.empty()) return;
         q.id = roomId(key, q.game); std::memcpy(q.key, key, 32); q.at = from; q.seen = q.since = now;
         auto it = rooms_.find(q.id); uint8_t status = kOk;
