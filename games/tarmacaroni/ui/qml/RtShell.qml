@@ -117,6 +117,10 @@ Item {
     property bool menuOpen: false; onMenuOpenChanged: root.closing = false; property bool chatting: false; property bool board: false
     readonly property bool handsOn: root.film || root.mode === "playing" && !root.menuOpen && !root.chatting && root.activeFocus && Qt.application.state === Qt.ApplicationActive
     property bool holds: false                // the core holds the pointer for us
+    // The core holds it through X11. Directly on Wayland, X11 still answers but never sees the mouse move: don't ask it.
+    readonly property bool canHold: Qt.platform.pluginName === "xcb"
+    readonly property bool onWayland: String(Qt.platform.pluginName).indexOf("wayland") === 0
+    readonly property string freeMouse: "Wayland doesn't let this game hold the mouse, so the view keeps turning while the pointer is near the edge. For full mouse control, start Basecamp with QT_QPA_PLATFORM=xcb."
     property string tapeLine: ""; property bool film: false      // drawn from a tape (games/ohmageddon/map/film.sh)
     function letGo() { root.board = false; root.released() }
     onHandsOnChanged: if (!handsOn) letGo()
@@ -159,14 +163,14 @@ Item {
             // On a slow machine an answer takes a few frames to get here: keep a few on their way.
             root.flying = root.flying.filter(function (t) { return now - t < 1000 }); if (root.flying.length >= 4) return
             root.flying.push(now); const n = ++root.asked, on = root.handsOn
-            root.call("frame", [JSON.stringify(Object.assign({ rv: root.rv, grab: on && root.mouseLook, fps: root.fps, scale: Math.round(root.sharp * 100) }, root.hands(on)))], function (r) { root.flying.shift(); if (n < root.got) return; root.got = n; root.take(r) })
+            root.call("frame", [JSON.stringify(Object.assign({ rv: root.rv, grab: on && root.mouseLook && root.canHold, fps: root.fps, scale: Math.round(root.sharp * 100) }, root.hands(on)))], function (r) { root.flying.shift(); if (n < root.got) return; root.got = n; root.take(r) })
         }
     }
     function take(r) {
         if (!r) return
         if (r.state !== "playing") { if (r.error) root.note = r.error; root.enter(r.state); return }
         if (r.rv === undefined) return        // the host hasn't let us in yet
-        root.holds = r.mouse !== null && r.mouse !== undefined
+        root.holds = root.canHold && r.mouse !== null && r.mouse !== undefined
         if (root.holds && root.handsOn && (r.mouse[0] || r.mouse[1])) root.turned(r.mouse[0], r.mouse[1])
         if (r.roster) { root.roster = r.roster; root.rv = r.rv }
         const before = root.f; root.f = r; root.took(r, before)
@@ -257,6 +261,7 @@ Item {
                 }
             }
         }
+        Text { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height * 0.76 + 38; visible: root.keysShown && root.handsOn && !root.tight && root.mouseLook && root.onWayland; width: Math.min(620, parent.width - 40); horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; text: root.freeMouse; color: "white"; font.pixelSize: 13; style: Text.Outline; styleColor: "#90000000" }
         Timer { id: keysTimer; interval: 8000; onTriggered: root.keysShown = false }
         // hosting for friends: the code, until somebody comes
         Rectangle {
@@ -330,6 +335,7 @@ Item {
                     Text { text: "The " + root.word + " goes on while this is open."; color: root.cSub; font.pixelSize: 13 }
                     CodeRow { visible: !!root.lobby.match; Layout.fillWidth: true }
                     Text { text: root.help + "\nTab or X standings · T chat"; color: root.cSub; font.pixelSize: 13; lineHeight: 1.25; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                    Text { visible: root.mouseLook && root.onWayland; text: root.freeMouse; color: root.cSub; font.pixelSize: 13; Layout.fillWidth: true; wrapMode: Text.Wrap }
                     Loader { Layout.fillWidth: true; sourceComponent: root.settings; visible: root.settings !== null }
                     RtToggle { visible: root.dressesUp && root.season; name: "Christmas"; on: root.festive; onFlipped: root.keep({ festive: !root.festive }) }
                     RowLayout { visible: root.pictureChoice; spacing: 6; Text { text: "Picture"; color: root.cText; font.pixelSize: 14; Layout.preferredWidth: 110 } Repeater { model: ["Auto", "Fast", "Sharp"]; RtChip { required property string modelData; required property int index; text: modelData; on: root.quality === index; onClicked: { root.quality = index; root.pace(); root.keep({}) } } } }
