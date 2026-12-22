@@ -115,9 +115,9 @@ Item {
         else if (e.key === Qt.Key_X) root.board = false
         e.accepted = true
     }
-    // Basecamp takes Tab to move the focus before a view sees the key, but hands it over to a Shortcut. That one
-    // has no "released", so Tab opens and closes the standings; X shows them while it's down.
-    Shortcut { sequence: "Tab"; enabled: root.mode === "playing" && !root.menuOpen && !root.chatting && root.activeFocus; onActivated: root.board = !root.board }
+    // Basecamp takes Tab to move the focus before a view sees the key, but hands it over to a Shortcut. It
+    // keeps the release to itself, so Tab opens and closes the standings; X shows them while it's down.
+    Shortcut { sequence: "Tab"; enabled: root.mode === "playing" && !root.menuOpen && !root.chatting && root.activeFocus; autoRepeat: false; onActivated: root.board = !root.board }
 
     // ---- the frame loop: one call in flight, the picture as soon as it's back
     property var f: null
