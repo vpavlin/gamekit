@@ -2,12 +2,22 @@
 extern "C" {
 #include "libp2p.h"
 }
+#include <arpa/inet.h>
 #include <future>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
 
 using nlohmann::json;
 namespace gk::rt {
 
 namespace {
+// The address this machine goes out with. The library can turn "all addresses" into real ones, but on a server with
+// tunnels it came up empty, and then there's nothing to advertise. Nothing is sent: connecting a UDP socket only asks the routes.
+std::string outgoing() {
+    const int s = socket(AF_INET, SOCK_DGRAM, 0); if (s < 0) return ""; sockaddr_in a{}; a.sin_family = AF_INET; a.sin_port = htons(53); inet_pton(AF_INET, "1.1.1.1", &a.sin_addr); char b[INET_ADDRSTRLEN] = ""; socklen_t n = sizeof a;
+    if (connect(s, (sockaddr*)&a, sizeof a) == 0 && getsockname(s, (sockaddr*)&a, &n) == 0 && a.sin_addr.s_addr) inet_ntop(AF_INET, &a.sin_addr, b, sizeof b); close(s); return b;
+}
 struct Reply { bool ok = false; std::string error; json value; LibP2PCtx* ctx = nullptr; };
 // A reply may come long after we stopped waiting (or never): the box outlives us and frees itself.
 struct Box { std::promise<Reply> p; };
@@ -45,7 +55,8 @@ struct P2p {
         Libp2pConfig g; memset(&g, 0, sizeof g); g.logLevel = LOG_LEVEL_FATAL; g.mountKad = true; g.mountServiceDiscovery = true; g.serviceDiscoveryMode = server ? SERVICE_DISCOVERY_MODE_SERVER : SERVICE_DISCOVERY_MODE_CLIENT; g.serviceDiscoveryDisableXprPublishing = !server;
         g.muxer = MUXER_TYPE_MPLEX; g.transport = TRANSPORT_TYPE_TCP; g.maxConnections = 200; g.maxIn = 60; g.maxOut = 140; g.maxConnsPerPeer = 2;
         std::vector<std::string> keep; keep.reserve(200); auto str = [&](const std::string& s) { keep.push_back(s); return nimffi_str(keep.back().c_str()); };
-        NimFfiStr listen = str(c["addrs"][0].get<std::string>()); g.addrs.data = &listen; g.addrs.len = 1; g.dnsResolver = str("1.1.1.1:53"); g.natExplicitIp = str("");
+        std::string at = c["addrs"][0].get<std::string>(); if (const size_t z = at.find("/0.0.0.0/"); z != std::string::npos) if (const std::string me = outgoing(); !me.empty()) at.replace(z + 1, 7, me);
+        NimFfiStr listen = str(at); g.addrs.data = &listen; g.addrs.len = 1; g.dnsResolver = str("1.1.1.1:53"); g.natExplicitIp = str("");
         std::vector<NimFfiStr> ad; std::vector<BootstrapNode> bn; ad.reserve(64); for (const auto& b : c["bootstrapNodes"]) { if (bn.size() >= 60) break; ad.push_back(str(b["addrs"][0].get<std::string>())); BootstrapNode n; n.peerId = str(b["peerId"].get<std::string>()); n.multiaddrs.data = &ad.back(); n.multiaddrs.len = 1; bn.push_back(n); }
         g.bootstrapNodes.data = bn.data(); g.bootstrapNodes.len = bn.size();
         Reply r = wait([&](void* b) { return libp2p_ctx_create(&g, onCreate, b); }, 15000); ctx = r.ctx; return r;
