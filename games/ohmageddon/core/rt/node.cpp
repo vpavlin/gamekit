@@ -154,7 +154,8 @@ void Node::on(const Addr& from, const Bytes& b) {
     if (t == kHelloOk) {
         const uint64_t n = r.u64(), c = r.u64(); const Addr you = r.addr(); const uint8_t proto = r.u8(), fl = r.u8(); const int rooms = r.u16(), links = r.u16(); const std::string name = r.str(kNameMax); if (!r.ok) return;
         RelayState* s = relay(from);
-        if (!s) { if (n != shoutNonce_ || !shoutNonce_ || now_ - shout_ > 3000 || relays_.size() >= 64) return; s = &relays_[from]; s->i.at = from; s->i.lan = true; s->nonce = n; s->asked = shout_; }
+        if (!s) { if (n != shoutNonce_ || !shoutNonce_ || now_ - shout_ > 3000 || relays_.size() >= 64) return; if (own_.ok()) for (auto& l : w_.locals()) if (l.ip == from.ip) return;      // our own, seen from the street
+         s = &relays_[from]; s->i.at = from; s->i.lan = true; s->nonce = n; s->asked = shout_; }
         if (n != s->nonce && n != 0) return;
         if (n) { const int rtt = (int)(now_ - s->asked); s->i.rtt = s->i.rtt < 0 ? rtt : (s->i.rtt * 3 + rtt) / 4; s->nonce = 0; }
         else if (!s->answered && !s->asked) return;

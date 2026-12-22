@@ -24,7 +24,7 @@ void Game::tick(int64_t now) {
     net_->poll();
     if (host_) {
         for (int p = 1; p < 200; p++) { const PeerStats s = net_->node().stats(p); if (s.open) host_->ping(p, s.rtt); else if (p > 60) break; }
-        host_->poll(now); if (host_) { const int n = host_->players(); if (n != ad_.players && !practice_) { ad_.players = n; net_->node().host(ad_); } }
+        host_->poll(now); if (host_) { const int n = host_->players(); const std::string i = info(); if ((n != ad_.players || i != ad_.info) && !practice_) { ad_.players = n; ad_.info = i; net_->node().host(ad_); } }
     }
     Input in = in_; if (now - framed_ > 400) in.buttons = 0;       // the view is hidden: hands off the keys
     if (me_ && pilot_ && me_->playing()) { if (now - pilotAt_ >= 16) { pilotAt_ = now; in_ = me_->pilot(now); } in = in_; }
@@ -34,7 +34,7 @@ void Game::tick(int64_t now) {
         if (FILE* f = std::fopen(tape_.c_str(), "a")) { std::fprintf(f, "%s\n", j.dump().c_str()); std::fclose(f); }
     }
     if (!log_.empty() && now - logAt_ >= 1000) {      // a line a second, for tests
-        const PeerStats s = net_->node().stats(host_ ? 1 : 0); json j = {{"t", now}, {"state", state_}, {"host", (bool)host_}, {"open", s.open}, {"direct", s.direct}, {"rtt", s.rtt}, {"loss", s.loss}, {"in", s.bytesIn}, {"out", s.bytesOut}, {"switches", s.switches}, {"fps", fps_}, {"scale", scale_}, {"frames", frames_}};
+        const PeerStats s = net_->node().stats(host_ ? 1 : 0); json j = {{"t", now}, {"state", state_}, {"host", (bool)host_}, {"open", s.open}, {"direct", s.direct}, {"via", s.via.str()}, {"rtt", s.rtt}, {"loss", s.loss}, {"in", s.bytesIn}, {"out", s.bytesOut}, {"switches", s.switches}, {"fps", fps_}, {"scale", scale_}, {"frames", frames_}};
         if (me_) { j["pulled"] = me_->corrected(); j["interp"] = me_->interp(); j["score"] = me_->score(me_->me()); } if (host_) { json v = json::array(); for (int i : host_->match().order()) v.push_back({host_->match().at(i).name, host_->match().at(i).score}); j["board"] = v; }
         if (FILE* f = std::fopen(log_.c_str(), "a")) { std::fprintf(f, "%s\n", j.dump().c_str()); std::fclose(f); } logAt_ = now; frames_ = 0;
     }
@@ -45,6 +45,8 @@ void Game::stopAll(const std::string& why) {
     me_.reset(); state_ = "menu"; practice_ = false; in_ = Input();
 }
 
+std::string Game::info() const { const int b = host_->match().fighters() - host_->match().humans(); return "first to " + std::to_string(host_->match().rules().goal) + (b > 0 ? ", with " + std::to_string(b) + (b == 1 ? " bot" : " bots") : ""); }
+
 void Game::startHost(const json& c, bool practice) {
     stopAll("the host started another match"); error_.clear(); practice_ = practice; const std::string name = net_->name().empty() ? "Player" : net_->name();
     Rules r; r.bots = num(c, "bots", practice ? 4 : 3, 0, kMaxPlayers); r.goal = num(c, "goal", 20, 1, 100); r.roundMs = num(c, "minutes", 5, 1, 60) * 60000;
@@ -52,7 +54,7 @@ void Game::startHost(const json& c, bool practice) {
     me_ = std::make_unique<ClientSide>(name, [this](const Bytes& b, bool rel) { if (host_) host_->message(0, b.data(), b.size(), rel, steadyNow()); }); me_->hello(); state_ = "playing";
     if (practice) return;
     ad_ = RoomAd(); ad_.game = "ohmageddon"; ad_.name = cleanText(c.contains("title") && c["title"].is_string() ? c["title"].get<std::string>() : "", kNameMax); if (ad_.name.empty()) ad_.name = cleanText(name + "'s match", kNameMax);
-    ad_.info = "first to " + std::to_string(r.goal) + (r.bots > 1 ? ", with bots" : ""); ad_.players = 1; ad_.max = kMaxPlayers; ad_.priv = c.contains("private") && c["private"].is_boolean() && c["private"].get<bool>(); net_->node().host(ad_);
+    ad_.info = info(); ad_.players = 1; ad_.max = kMaxPlayers; ad_.priv = c.contains("private") && c["private"].is_boolean() && c["private"].get<bool>(); net_->node().host(ad_);
 }
 
 std::string Game::lobby() {
