@@ -1,7 +1,7 @@
 {
  "schemaVersion": 2,
  "repositoryName": "logos-arcade",
- "generatedAt": "2026-12-15T19:15:47Z",
+ "generatedAt": "2026-12-22T17:33:12Z",
  "packages": [
   {
    "name": "arcade",
@@ -1113,6 +1113,210 @@
    ]
   },
   {
+   "name": "ohmageddon",
+   "versions": [
+    {
+     "releasedAt": "2026-12-22T17:33:12Z",
+     "publisherRef": "ohmageddon-v0.1.1",
+     "url": "https://github.com/vpavlin/gamekit/releases/download/arcade-repo/ohmageddon-0.1.1.lgx",
+     "size": 449024,
+     "sha256": "73201b315cd9c1c63b420b14aa2a8f283095abbf4bb3162abecc249141df752a",
+     "rootHash": "22549f6a930a4401a55dbf3c911b746f1c3b8aafb2878efd609c8837fcc244de",
+     "manifest": {
+      "author": "",
+      "category": "games",
+      "dependencies": [
+       "ohmageddon_core"
+      ],
+      "description": "An electric arena shooter for up to eight: blaster, railgun, EMP and taser. See who's playing and join, or start a match and send friends a code. Real-time and peer to peer: straight between players when possible, through relays anyone can run when not. Built on gamekit, the Logos game SDK",
+      "display_name": "Ohmageddon",
+      "hashes": {
+       "assets": "a30f4a9173dcfdc9e4a26aac5e3694522aea78e6a769763717ab76201ccb3e58",
+       "root": "22549f6a930a4401a55dbf3c911b746f1c3b8aafb2878efd609c8837fcc244de",
+       "variants": "c81cc89735eeecf48578941c43df5480c208a55aaefd1a9c9abe27e439002174",
+       "variants/darwin-arm64": "171cd53008034136c933cd7f863e8357c02d274d4cf793eee247171d2166894a",
+       "variants/linux-amd64": "171cd53008034136c933cd7f863e8357c02d274d4cf793eee247171d2166894a",
+       "variants/linux-arm64": "171cd53008034136c933cd7f863e8357c02d274d4cf793eee247171d2166894a"
+      },
+      "icon": "assets/icon.png",
+      "main": {},
+      "manifestVersion": "0.6.0",
+      "name": "ohmageddon",
+      "type": "ui_qml",
+      "version": "0.1.1",
+      "view": "qml/Main.qml"
+     },
+     "signature": {
+      "algorithm": "ed25519",
+      "did": "did:jwk:eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IkluNlNYTUNJTUxhTk8wSXZMMEg5dmllZ3B4UDc1cU9tSThYR2p6NXo2ZU0ifQ",
+      "linkedDids": [],
+      "signature": "cfcA1N/XWT8d0iaEduprTTmwNdSP1ZL4n8m1rQm6ntEX7xXwk5Eh6lmL5ZGH4vlzIP+odSZgdjoXHFH2RMhUDA==",
+      "signer": {
+       "name": "Arcade by vpavlin",
+       "url": "https://vpavlin.xyz"
+      },
+      "version": 1
+     },
+     "icon": {
+      "path": "2a7496caf836a8c28295c19150f53dd50cfb5ab1abc090716836e94cd82d2edd.png",
+      "sha256": "2a7496caf836a8c28295c19150f53dd50cfb5ab1abc090716836e94cd82d2edd",
+      "size": 28194
+     }
+    },
+    {
+     "releasedAt": "2026-12-22T14:36:24Z",
+     "publisherRef": "ohmageddon-v0.1.0",
+     "url": "https://github.com/vpavlin/gamekit/releases/download/arcade-repo/ohmageddon-0.1.0.lgx",
+     "size": 396472,
+     "sha256": "0e87bc198c9e131d20b54ff0d0fb2bfa5a1f56ff7406639b28b13d142a9b442a",
+     "rootHash": "8b192dd44fb9f8611d1084137a2a91a9b9b04b4fefa7deb39957c1174ff273ae",
+     "manifest": {
+      "author": "",
+      "category": "games",
+      "dependencies": [
+       "ohmageddon_core"
+      ],
+      "description": "An electric arena shooter for up to eight: blaster, railgun, EMP and taser. See who's playing and join, or start a match and send friends a code. Real-time and peer to peer: straight between players when possible, through relays anyone can run when not. Built on gamekit, the Logos game SDK",
+      "display_name": "Ohmageddon",
+      "hashes": {
+       "assets": "4042b51e73bb2572625aa2aeb913969dda826c3196af68385c1b130c3624e1f6",
+       "root": "8b192dd44fb9f8611d1084137a2a91a9b9b04b4fefa7deb39957c1174ff273ae",
+       "variants": "7f9189504b607e1ea462de45544cf249b7e8e56be8860fcf415ecd7f7af5bce0",
+       "variants/darwin-arm64": "392a5099ece2a080d3b078cb59e79be05cb95b4e729aab6c0dd29f1c72551f70",
+       "variants/linux-amd64": "392a5099ece2a080d3b078cb59e79be05cb95b4e729aab6c0dd29f1c72551f70",
+       "variants/linux-arm64": "392a5099ece2a080d3b078cb59e79be05cb95b4e729aab6c0dd29f1c72551f70"
+      },
+      "icon": "assets/icon.png",
+      "main": {},
+      "manifestVersion": "0.6.0",
+      "name": "ohmageddon",
+      "type": "ui_qml",
+      "version": "0.1.0",
+      "view": "qml/Main.qml"
+     },
+     "signature": {
+      "algorithm": "ed25519",
+      "did": "did:jwk:eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IkluNlNYTUNJTUxhTk8wSXZMMEg5dmllZ3B4UDc1cU9tSThYR2p6NXo2ZU0ifQ",
+      "linkedDids": [],
+      "signature": "8oODQJvEUVJ9/wkIxRUJ7APLqIRR1ktpw0XYYZvyCLl5DOG7ZabqFpAfzAucc2zSI7qTMnXXDMFqp+5FrCXeCw==",
+      "signer": {
+       "name": "Arcade by vpavlin",
+       "url": "https://vpavlin.xyz"
+      },
+      "version": 1
+     },
+     "icon": {
+      "path": "2a7496caf836a8c28295c19150f53dd50cfb5ab1abc090716836e94cd82d2edd.png",
+      "sha256": "2a7496caf836a8c28295c19150f53dd50cfb5ab1abc090716836e94cd82d2edd",
+      "size": 28194
+     }
+    }
+   ]
+  },
+  {
+   "name": "ohmageddon_core",
+   "versions": [
+    {
+     "releasedAt": "2026-12-22T17:33:12Z",
+     "publisherRef": "ohmageddon_core-v0.1.1",
+     "url": "https://github.com/vpavlin/gamekit/releases/download/arcade-repo/ohmageddon_core-0.1.1.lgx",
+     "size": 37073052,
+     "sha256": "ee2266b2e728cc209f30a355fedfcc9b66bcff9e445c1d1101046f0c0c748235",
+     "rootHash": "763d188b945a5fb5dd5f88f8ba09bdcec2995c1c6f64aa315644fbd780821e44",
+     "manifest": {
+      "author": "",
+      "category": "games",
+      "dependencies": [],
+      "description": "Ohmageddon on gamekit (the Logos game SDK): the arena shooter's rules and bots, matches between players over gamekit's real-time network (direct when possible, else through a relay found by Logos service discovery), and a relay of your own for other players",
+      "display_name": "Ohmageddon Core",
+      "hashes": {
+       "assets": "a30f4a9173dcfdc9e4a26aac5e3694522aea78e6a769763717ab76201ccb3e58",
+       "root": "763d188b945a5fb5dd5f88f8ba09bdcec2995c1c6f64aa315644fbd780821e44",
+       "variants": "1ccf8e039cd12326b4450680a7291714562190c17d3b933ab0f3c0be651ef6fc",
+       "variants/darwin-arm64": "abb6e3efdc293a263b70bd45fddd27ddd920a992cd9937b350b5ce2f45e6f81a",
+       "variants/linux-amd64": "f563bd82b4ad98bca1753762a6cdab89f6f0f24435b1fc3d97c3bc0757a20643",
+       "variants/linux-arm64": "7beaeaacc590c8e5e711b5df2cac27d3a8513ec950f9b720ceb62fef17f226ae"
+      },
+      "icon": "assets/icon.png",
+      "main": {
+       "darwin-arm64": "ohmageddon_core_plugin.dylib",
+       "linux-amd64": "ohmageddon_core_plugin.so",
+       "linux-arm64": "ohmageddon_core_plugin.so"
+      },
+      "manifestVersion": "0.6.0",
+      "name": "ohmageddon_core",
+      "type": "core",
+      "version": "0.1.1"
+     },
+     "signature": {
+      "algorithm": "ed25519",
+      "did": "did:jwk:eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IkluNlNYTUNJTUxhTk8wSXZMMEg5dmllZ3B4UDc1cU9tSThYR2p6NXo2ZU0ifQ",
+      "linkedDids": [],
+      "signature": "1cIplp8D70GhOz+DwNsCa3t2QxaXsE+eSP5PGMh+ehTlSEhw/ojB6Y4U/qzD5rKaGWLwFNjipcOSOvTdosREBg==",
+      "signer": {
+       "name": "Arcade by vpavlin",
+       "url": "https://vpavlin.xyz"
+      },
+      "version": 1
+     },
+     "icon": {
+      "path": "2a7496caf836a8c28295c19150f53dd50cfb5ab1abc090716836e94cd82d2edd.png",
+      "sha256": "2a7496caf836a8c28295c19150f53dd50cfb5ab1abc090716836e94cd82d2edd",
+      "size": 28194
+     }
+    },
+    {
+     "releasedAt": "2026-12-22T14:36:24Z",
+     "publisherRef": "ohmageddon_core-v0.1.0",
+     "url": "https://github.com/vpavlin/gamekit/releases/download/arcade-repo/ohmageddon_core-0.1.0.lgx",
+     "size": 37047860,
+     "sha256": "48111de006d004284d66a2e23023f749da2aa8e3572beb5f708ba6ab7c5a0594",
+     "rootHash": "5302cfc664dc5d50083df33536aafecf4c442efba280659b265c9318d4dbbb2c",
+     "manifest": {
+      "author": "",
+      "category": "games",
+      "dependencies": [],
+      "description": "Ohmageddon on gamekit (the Logos game SDK): the arena shooter's rules and bots, matches between players over gamekit's real-time network (direct when possible, else through a relay found by Logos service discovery), and a relay of your own for other players",
+      "display_name": "Ohmageddon Core",
+      "hashes": {
+       "assets": "4042b51e73bb2572625aa2aeb913969dda826c3196af68385c1b130c3624e1f6",
+       "root": "5302cfc664dc5d50083df33536aafecf4c442efba280659b265c9318d4dbbb2c",
+       "variants": "0e5b63b5e8162d64f286bab527e041d1636777232af010ada7d3a94e486a949a",
+       "variants/darwin-arm64": "0e22d04b3c7faf9c42510b6be76c2a3ad7d927cb8836c6a2c6faeaff3ac183dd",
+       "variants/linux-amd64": "da4f20c6097a6cb47c9c06863620721e18d0fba00a2cfe4565e6a6b79a28ada5",
+       "variants/linux-arm64": "51a315016740d65dc1f1f34e8db32c874a3212d99abef1299b065b28bf3a1a5e"
+      },
+      "icon": "assets/icon.png",
+      "main": {
+       "darwin-arm64": "ohmageddon_core_plugin.dylib",
+       "linux-amd64": "ohmageddon_core_plugin.so",
+       "linux-arm64": "ohmageddon_core_plugin.so"
+      },
+      "manifestVersion": "0.6.0",
+      "name": "ohmageddon_core",
+      "type": "core",
+      "version": "0.1.0"
+     },
+     "signature": {
+      "algorithm": "ed25519",
+      "did": "did:jwk:eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IkluNlNYTUNJTUxhTk8wSXZMMEg5dmllZ3B4UDc1cU9tSThYR2p6NXo2ZU0ifQ",
+      "linkedDids": [],
+      "signature": "HEpqjX2RcqpXSFJ4m3O0Vmfuq7gCPepEt1yjt9wMoAhksdwYkSh0d+Vdvssbl5Xc5Ms14ZhKRAOS/PdRyjY9CA==",
+      "signer": {
+       "name": "Arcade by vpavlin",
+       "url": "https://vpavlin.xyz"
+      },
+      "version": 1
+     },
+     "icon": {
+      "path": "2a7496caf836a8c28295c19150f53dd50cfb5ab1abc090716836e94cd82d2edd.png",
+      "sha256": "2a7496caf836a8c28295c19150f53dd50cfb5ab1abc090716836e94cd82d2edd",
+      "size": 28194
+     }
+    }
+   ]
+  },
+  {
    "name": "skyway",
    "versions": [
     {
@@ -1734,6 +1938,113 @@
       "path": "38068bdd234cf7407a01d8eff9e736ab2930cef5f945b3002e777ed4c976f707.png",
       "sha256": "38068bdd234cf7407a01d8eff9e736ab2930cef5f945b3002e777ed4c976f707",
       "size": 2187
+     }
+    }
+   ]
+  },
+  {
+   "name": "tarmacaroni",
+   "versions": [
+    {
+     "releasedAt": "2026-12-22T17:33:12Z",
+     "publisherRef": "tarmacaroni-v0.1.0",
+     "url": "https://github.com/vpavlin/gamekit/releases/download/arcade-repo/tarmacaroni-0.1.0.lgx",
+     "size": 145097,
+     "sha256": "6c05c9559abc7fa657cd60bf496f65a1110dd4dce0301d9227d11bd6a2bb8aab",
+     "rootHash": "10aeafcd22ad5d245fc32a26b46aaa880fffe83869a373d9e50b2534b01b5260",
+     "manifest": {
+      "author": "",
+      "category": "games",
+      "dependencies": [
+       "tarmacaroni_core"
+      ],
+      "description": "Toy cars racing across a kitchen table, for up to eight: macaroni for kerbs, olive oil to slip on, chilli to go faster. See who's racing and join, or start a race and send friends a code. Real-time and peer to peer. Built on gamekit, the Logos game SDK",
+      "display_name": "Tarmacaroni",
+      "hashes": {
+       "assets": "c412675ec228d8d4c55fd42ec1340b4a93577c89a27b8c8cd989dd30909eefb1",
+       "root": "10aeafcd22ad5d245fc32a26b46aaa880fffe83869a373d9e50b2534b01b5260",
+       "variants": "a00d9271ffd63ec49e6a7a3874d669002c6f5093519987a135d4c8830a6835f3",
+       "variants/darwin-arm64": "b0965deb1390f533bda1dc63005727038f6f4c1e5efaeb18fcf0270c5488f283",
+       "variants/linux-amd64": "b0965deb1390f533bda1dc63005727038f6f4c1e5efaeb18fcf0270c5488f283",
+       "variants/linux-arm64": "b0965deb1390f533bda1dc63005727038f6f4c1e5efaeb18fcf0270c5488f283"
+      },
+      "icon": "assets/icon.png",
+      "main": {},
+      "manifestVersion": "0.6.0",
+      "name": "tarmacaroni",
+      "type": "ui_qml",
+      "version": "0.1.0",
+      "view": "qml/Main.qml"
+     },
+     "signature": {
+      "algorithm": "ed25519",
+      "did": "did:jwk:eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IkluNlNYTUNJTUxhTk8wSXZMMEg5dmllZ3B4UDc1cU9tSThYR2p6NXo2ZU0ifQ",
+      "linkedDids": [],
+      "signature": "yILsRMaT49gF7/Bx6qM3YfNBw4E3XGMAB/rUxSXZw71gxJHCz5TbfLnm1BWBlHZLlEnXX/Zy+zRu5ExNE+tuAQ==",
+      "signer": {
+       "name": "Arcade by vpavlin",
+       "url": "https://vpavlin.xyz"
+      },
+      "version": 1
+     },
+     "icon": {
+      "path": "feeaed311500225760f1bcbc95fd96e6991588b06a28fd8c79c7ccd4e5fc1462.png",
+      "sha256": "feeaed311500225760f1bcbc95fd96e6991588b06a28fd8c79c7ccd4e5fc1462",
+      "size": 20473
+     }
+    }
+   ]
+  },
+  {
+   "name": "tarmacaroni_core",
+   "versions": [
+    {
+     "releasedAt": "2026-12-22T17:33:12Z",
+     "publisherRef": "tarmacaroni_core-v0.1.0",
+     "url": "https://github.com/vpavlin/gamekit/releases/download/arcade-repo/tarmacaroni_core-0.1.0.lgx",
+     "size": 36941444,
+     "sha256": "07b2ad64eb4c6f42827fa9ea2beacd55ac076421c2fc951fa279baa67545b48a",
+     "rootHash": "989684d02b9e5bf02336699ec47450988ed43df21de9cda9a55e6bb933ad4197",
+     "manifest": {
+      "author": "",
+      "category": "games",
+      "dependencies": [],
+      "description": "Tarmacaroni on gamekit (the Logos game SDK): toy-car races for up to eight over gamekit's real-time network (direct when possible, else through a relay found by Logos service discovery), with bots, and a relay of your own for other players",
+      "display_name": "Tarmacaroni Core",
+      "hashes": {
+       "assets": "c412675ec228d8d4c55fd42ec1340b4a93577c89a27b8c8cd989dd30909eefb1",
+       "root": "989684d02b9e5bf02336699ec47450988ed43df21de9cda9a55e6bb933ad4197",
+       "variants": "44fdc827275be02f4858d6acc5c56633354153dd053cdd5f7bd162f84edc366d",
+       "variants/darwin-arm64": "9d3ccb84f034fcea7a0521ef5c7136d99f2dce4750efc70188eb3a3b8e288ef9",
+       "variants/linux-amd64": "a0ba3db4d6a86635563f5e8d3dc308686a10624100fa88e80c284bdedd1bc1c2",
+       "variants/linux-arm64": "c28dfe98ad9d4e15d0792a2d14ba7915514b6fcd39c8678c728aafddd725e956"
+      },
+      "icon": "assets/icon.png",
+      "main": {
+       "darwin-arm64": "tarmacaroni_core_plugin.dylib",
+       "linux-amd64": "tarmacaroni_core_plugin.so",
+       "linux-arm64": "tarmacaroni_core_plugin.so"
+      },
+      "manifestVersion": "0.6.0",
+      "name": "tarmacaroni_core",
+      "type": "core",
+      "version": "0.1.0"
+     },
+     "signature": {
+      "algorithm": "ed25519",
+      "did": "did:jwk:eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IkluNlNYTUNJTUxhTk8wSXZMMEg5dmllZ3B4UDc1cU9tSThYR2p6NXo2ZU0ifQ",
+      "linkedDids": [],
+      "signature": "VD/+hJ0J+Jqj2C6PGpjtd95GiDmHCxYEOS39VIm8G+ayN7kQeWDIscODxtEGiskr+yPJRfRqOmu8owWR6gQfCg==",
+      "signer": {
+       "name": "Arcade by vpavlin",
+       "url": "https://vpavlin.xyz"
+      },
+      "version": 1
+     },
+     "icon": {
+      "path": "feeaed311500225760f1bcbc95fd96e6991588b06a28fd8c79c7ccd4e5fc1462.png",
+      "sha256": "feeaed311500225760f1bcbc95fd96e6991588b06a28fd8c79c7ccd4e5fc1462",
+      "size": 20473
      }
     }
    ]
