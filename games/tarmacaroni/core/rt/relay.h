@@ -26,7 +26,9 @@ struct RelayConfig {
     std::set<std::string> games;             // game ids; empty: any
 };
 
-struct RelayStats { int rooms = 0, links = 0; uint64_t bytes = 0, packets = 0, dropped = 0, joins = 0; };
+// carried, direct: minutes players spent in a match they met through us, with their game going through us, or straight to
+// the host (then we only hear a ping a second). Totals, kept nowhere else: nobody's own.
+struct RelayStats { int rooms = 0, links = 0; uint64_t bytes = 0, packets = 0, dropped = 0, joins = 0, carried = 0, direct = 0; };
 
 class Relay {
 public:
@@ -43,7 +45,7 @@ public:
 private:
     struct Room { uint64_t id; uint8_t key[32]; std::string game, name, info; uint8_t players, max, flags; uint16_t rtt; Addr at; int64_t seen, since; std::vector<Addr> locals; };
     struct End { Addr at; double budget = 0; int64_t refill = 0; };
-    struct Link { uint64_t room, nonce; End a, b; int64_t seen, since; bool met = false; };    // a: the player, b: the host
+    struct Link { uint64_t room, nonce; End a, b; int64_t seen, since; bool met = false; uint64_t minute = 0; };    // a: the player, b: the host
     void on(const Addr& from, const Bytes& b, int64_t now);
     uint64_t cookie(const Addr& a, int64_t slot) const;
     bool known(const Addr& a, uint64_t c, int64_t now) const;
@@ -61,7 +63,7 @@ private:
     std::map<std::pair<Addr, uint64_t>, uint32_t> byJoin_;
     std::map<uint32_t, End> sent_;           // per address: what it may still send
     std::map<uint32_t, std::pair<int64_t, int>> work_;     // per address: signatures and lists this second
-    double total_ = 0; int64_t totalAt_ = 0, sweep_ = 0;
+    double total_ = 0; int64_t totalAt_ = 0, sweep_ = 0, minute_ = 0;
     RelayStats st_; uint64_t probed_ = 0; std::vector<Addr> others_, locals_; Addr self_; int64_t localsAt_ = 0;
     mutable std::mutex m_;
 };
