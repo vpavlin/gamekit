@@ -60,7 +60,7 @@ void Online::tickRelay(int64_t now) {
 
 void Online::poll() {
     const int64_t now = steadyNow(); node_->poll(now);
-    if (now - took_ > 1000) { took_ = now; if (disc_) for (auto& a : disc_->relays()) if (!(told_.ok() && a == told_)) node_->addRelay(a); if (relay_.running()) { const Addr own{0x7F000001u, relay_.port()}; node_->addRelay(own); node_->ownRelay(own, told_); relay_.others(node_->publicRelays()); } tickRelay(now); }
+    if (now - took_ > 1000) { took_ = now; if (disc_) for (auto& a : disc_->relays()) if (!(told_.ok() && a == told_)) node_->hintRelay(a); if (relay_.running()) { const Addr own{0x7F000001u, relay_.port()}; node_->addRelay(own); node_->ownRelay(own, told_); relay_.others(node_->publicRelays()); relay_.self(told_); } tickRelay(now); }
 }
 
 const RoomInfo* Online::room(const std::string& id) { if (rooms_.empty()) rooms_ = node_->rooms(); for (auto& r : rooms_) if (r.idText() == id) return &r; rooms_ = node_->rooms(); for (auto& r : rooms_) if (r.idText() == id) return &r; return nullptr; }

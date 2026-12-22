@@ -75,13 +75,15 @@ Anyone can run one. It needs a UDP port the internet can reach (47700), and no a
   and only if that works is it advertised. Settings: port, name, public address.
 - **Headless:** `nix run "github:vpavlin/gamekit?dir=relay" -- --name "my relay"`. See `relay/README.md`.
 
-A relay limits rooms, links and bandwidth, can be kept to certain hosts or games, and answers strangers with
-no more bytes than they sent, so it can't be turned on somebody else.
+A relay limits rooms, links and bandwidth, in all and per address, can be kept to certain hosts or games, and
+answers strangers with no more bytes than they sent, so it can't be turned on somebody else. Players and hosts
+send their game only to an address that has proven it receives there.
 
 ## Testing
 
 - `sdk/test/rt.sh`: a pretend internet (`rt_sim.h`) with home routers, strict ones, loss, dying and lying
-  relays. `SAN=address,undefined` or `SAN=thread` for sanitizers. Test your own game on it too:
+  relays; then `rt_attack.cpp`: attacks that worked once (crashing a host, aiming a game at a stranger, one
+  person filling a relay, crooked and stalling relays). A new one belongs there with its fix. `SAN=address,undefined` or `SAN=thread` for sanitizers. Test your own game on it too:
   `games/ohmageddon/core/test/play_test.cpp`.
 - `<GAME>_RELAYS=host:port,…` adds relays; `<GAME>_NO_DISCOVERY=1` turns discovery off.
 

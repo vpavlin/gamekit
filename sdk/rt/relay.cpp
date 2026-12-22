@@ -49,6 +49,15 @@ bool Relay::spend(End& e, size_t n, int64_t now) {
     e.budget -= (double)n; total_ -= (double)n; return true;
 }
 
+// Did the host mean us? Our own interfaces and our public address are ours; behind a router whose address
+// we don't know yet we can't tell, and take its word (we aren't advertised then).
+bool Relay::meant(const Addr& a, int64_t now) {
+    if (!localsAt_ || now - localsAt_ > 30000) { localsAt_ = now; locals_ = w_.locals(); }
+    if (a.ip >> 24 == 127 || a == self_) return true;
+    bool open = false; for (auto& l : locals_) { if (l == a) return true; open |= !l.isPrivate(); }
+    return !self_.ok() && !open;
+}
+
 void Relay::dropRoom(uint64_t id) {
     for (auto it = links_.begin(); it != links_.end();) {
         if (it->second.room != id) { ++it; continue; }
@@ -99,15 +108,16 @@ void Relay::on(const Addr& from, const Bytes& b, int64_t now) {
         send(from, w); return;
     }
     if (t == kHost) {
+        const Addr us = r.addr(); if (!r.ok || !meant(us, now)) return;
         uint8_t key[32], sig[64]; r.raw(key, 32); r.raw(sig, 64); if (!r.ok) return;
-        Bytes m(b.begin() + 3, b.begin() + 3 + 8); m.insert(m.end(), b.begin() + 3 + 8 + 32 + 64, b.end());      // cookie + body: a signature is good here and now only
+        Writer sm; sm.addr(us).raw(b.data() + 3, 8).raw(b.data() + 3 + 8 + 6 + 32 + 64, b.size() - (3 + 8 + 6 + 32 + 64)); const Bytes& m = sm.b;      // relay + cookie + body: a signature is good here and now only
         if (crypto_sign_verify_detached(sig, m.data(), m.size(), key) != 0) return;
         Room q; q.game = r.str(kGameMax); q.name = cleanText(r.str(kNameMax), kNameMax); q.info = cleanText(r.str(kInfoMax), kInfoMax); q.players = r.u8(); q.max = r.u8(); q.flags = r.u8(); q.rtt = r.u16();
         const int n = r.u8(); for (int i = 0; i < n && i < 4; i++) { const Addr a = r.addr(); if (a.port && (a.isPrivate() || (from.ip >> 24 == 127 && a.ok()))) q.locals.push_back(a); }
         if (!r.ok || q.game.empty()) return;
         q.id = roomId(key, q.game); std::memcpy(q.key, key, 32); q.at = from; q.seen = q.since = now;
         auto it = rooms_.find(q.id); uint8_t status = kOk;
-        if (!allowed(key, q.game)) status = kNotAllowed; else if (it == rooms_.end() && (int)rooms_.size() >= cfg_.maxRooms) status = kFull;
+        if (!allowed(key, q.game)) status = kNotAllowed; else if (it == rooms_.end()) { int same = 0; for (auto& [id, o] : rooms_) same += o.at.ip == from.ip; if ((int)rooms_.size() >= cfg_.maxRooms || same >= cfg_.roomsPerIp) status = kFull; }
         if (status == kOk) {
             if (it != rooms_.end()) { q.since = it->second.since; if (it->second.at != from) for (auto& [id, l] : links_) if (l.room == q.id) l.b.at = from; }   // the host's NAT gave it a new port
             rooms_[q.id] = q;
@@ -122,7 +132,7 @@ void Relay::on(const Addr& from, const Bytes& b, int64_t now) {
         auto k = byJoin_.find({from, nonce}); uint32_t id = k == byJoin_.end() ? 0 : k->second;
         if (it == rooms_.end()) { send(from, w.u8(kNoRoom)); return; }
         if (!id) {
-            if ((int)links_.size() >= cfg_.maxLinks) { send(from, w.u8(kFull)); return; }
+            int same = 0; for (auto& [i, o] : links_) same += o.a.at.ip == from.ip; if ((int)links_.size() >= cfg_.maxLinks || same >= cfg_.linksPerIp) { send(from, w.u8(kFull)); return; }
             do id = randombytes_random(); while (!id || links_.count(id));
             Link l; l.room = room; l.nonce = nonce; l.a.at = from; l.b.at = it->second.at; l.seen = now; links_[id] = l; byJoin_[{from, nonce}] = id; st_.joins++;
         }

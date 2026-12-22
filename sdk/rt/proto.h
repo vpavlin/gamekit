@@ -4,14 +4,14 @@
 
 namespace gk::rt {
 
-constexpr uint8_t kProto = 1;
+constexpr uint8_t kProto = 1;      // not released yet: may still change
 enum : uint8_t {
     // player <-> relay
     kHello = 1,     // cookie8 nonce8, padded to 96        -> kHelloOk. The way to get a cookie, a ping and the load.
     kHelloOk,       // nonce8 cookie8 you:addr proto1 flags1 rooms2 links2 name
     kList,          // cookie8 nonce8 game page1, padded to 1000 -> kRooms
     kRooms,         // nonce8 page1 pages1 n1, n x room
-    kHost,          // cookie8 key32 sig64 body: {game name info players1 max1 flags1 rtt2}; every 2 s
+    kHost,          // cookie8 relay:addr key32 sig64 body: {game name info players1 max1 flags1 rtt2}; every 2 s
     kHostOk,        // room8 you:addr status1 (0 ok, else why)
     kJoin,          // cookie8 room8 nonce8 n1 n x addr    -> kJoinOk, and kPeer to the host
     kJoinOk,        // nonce8 status1 link4 key32 n1 n x addr (the host's)

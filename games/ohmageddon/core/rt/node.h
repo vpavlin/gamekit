@@ -41,6 +41,7 @@ public:
     Node(Wire& w, const uint8_t seed[32], Events ev);
 
     void addRelay(const Addr& a);
+    void hintRelay(const Addr& a) { hint(a); }       // somebody says there's one: a few hellos, and forgotten if it doesn't answer
     void removeRelay(const Addr& a);
     std::vector<RelayInfo> relays() const;           // nearest first
     std::vector<Addr> publicRelays() const;          // the ones that answer now, for relays to pass on
@@ -75,8 +76,10 @@ public:
     void only(const char* path) { only_ = path ? path : ""; }     // tests and "why is it slow": "direct", "relay" or ""
 
 private:
-    struct RelayState { RelayInfo i; uint64_t cookie = 0, nonce = 0; int64_t asked = 0, answered = 0, listed = 0, listOk = 0, hosted = 0, hostOk = 0, told = 0; int tries = 0; bool kept = false; };
-    struct Path { bool relay; Addr at; uint32_t link = 0; int64_t heard = 0, pinged = 0, since = 0; int rtt = -1; bool valid = false, dead = false; };
+    struct RelayState { RelayInfo i; uint64_t cookie = 0, nonce = 0, listNonce = 0, othersNonce = 0; int page = 0; int64_t asked = 0, answered = 0, listed = 0, listOk = 0, hosted = 0, hostOk = 0, told = 0; int tries = 0; bool kept = false; };
+    // asked: the random numbers of our last pings there and when. Only somebody who receives at that address can
+    // send one back, so nobody (not even a player in the game) can point our packets at a stranger.
+    struct Path { bool relay; Addr at; uint32_t link = 0; int64_t heard = 0, pinged = 0, since = 0; int rtt = -1; bool valid = false, dead = false, told = false; int pings = 0; struct Ask { uint64_t n = 0; int64_t t = 0; }; Ask asked[4] = {}; };
     struct Rel { uint16_t id; Bytes b; int64_t sent = 0; };
     struct Conn {
         int peer = 0; bool host = false, open = false, closing = false; std::string why;
@@ -85,7 +88,7 @@ private:
         std::vector<Path> paths; int cur = -1; int switches = 0;
         std::deque<Rel> out; uint16_t relOut = 0, relIn = 0; std::map<uint16_t, Bytes> early; bool ackDue = false; int64_t ackAt = 0;
         uint64_t in = 0, outB = 0; int64_t lossAt = 0; uint16_t dataOut = 0, dataTop = 0, lossTop = 0; uint32_t lossGot = 0; bool dataAny = false; float loss = 0;
-        uint64_t room = 0, nonce = 0; std::string game; std::vector<Addr> relays; size_t relayAt = 0; int64_t joinAt = 0, joinedAt = 0, hereAt = 0; std::string joinWhy; uint32_t unrelSeen = 0;
+        uint64_t room = 0, nonce = 0; std::string game; std::vector<Addr> relays; size_t relayAt = 0; int64_t joinAt = 0, joinedAt = 0, hereAt = 0; int heres = 0; bool outside = false; int offers = 0; Addr knock; std::string joinWhy; uint32_t unrelSeen = 0;
     };
     void on(const Addr& from, const Bytes& b);
     void onPeer(const Addr& from, Path via, const uint8_t* p, size_t n);
@@ -101,6 +104,8 @@ private:
     void tick(Conn& c);
     void tickJoin(Conn& c);
     void addDirect(Conn& c, const Addr& a);
+    bool still(int peer, uint32_t mine) const { auto i = conns_.find(peer); return i != conns_.end() && i->second.mine == mine && !i->second.closing; }      // after a callback: is it the same connection?
+    void hint(const Addr& a);
     RelayState* relay(const Addr& a) { auto i = relays_.find(a); return i == relays_.end() ? nullptr : &i->second; }
     void hello(RelayState& r);
     Writer asked(uint8_t type, const RelayState& r) const { Writer w = packet(type); w.u64(r.cookie); return w; }
@@ -114,9 +119,9 @@ private:
     uint8_t pk_[32], sk_[64], cpk_[32], csk_[32];
     std::map<Addr, RelayState> relays_;
     int64_t shout_ = 0; uint64_t shoutNonce_ = 0;
-    std::string browse_; uint64_t listNonce_ = 0, othersNonce_ = 0;
+    std::string browse_;
     struct Seen { RoomInfo r; std::map<Addr, std::pair<int, int64_t>> by; };
-    std::map<uint64_t, Seen> rooms_;
+    std::map<uint64_t, Seen> rooms_; std::map<Addr, int64_t> deaf_;
     std::optional<RoomAd> ad_;
     std::map<int, Conn> conns_; int nextPeer_ = 1;
     std::map<std::pair<Addr, uint32_t>, std::vector<Addr>> cands_;
