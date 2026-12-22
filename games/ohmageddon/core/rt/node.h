@@ -43,6 +43,7 @@ public:
     void addRelay(const Addr& a);
     void removeRelay(const Addr& a);
     std::vector<RelayInfo> relays() const;           // nearest first
+    std::vector<Addr> publicRelays() const;          // the ones that answer now, for relays to pass on
 
     void browse(const std::string& game);            // "" stops
     std::vector<RoomInfo> rooms() const;             // fullest first
@@ -74,7 +75,7 @@ public:
     void only(const char* path) { only_ = path ? path : ""; }     // tests and "why is it slow": "direct", "relay" or ""
 
 private:
-    struct RelayState { RelayInfo i; uint64_t cookie = 0, nonce = 0; int64_t asked = 0, answered = 0, listed = 0, listOk = 0, hosted = 0, hostOk = 0; int tries = 0; bool kept = false; };
+    struct RelayState { RelayInfo i; uint64_t cookie = 0, nonce = 0; int64_t asked = 0, answered = 0, listed = 0, listOk = 0, hosted = 0, hostOk = 0, told = 0; int tries = 0; bool kept = false; };
     struct Path { bool relay; Addr at; uint32_t link = 0; int64_t heard = 0, pinged = 0, since = 0; int rtt = -1; bool valid = false, dead = false; };
     struct Rel { uint16_t id; Bytes b; int64_t sent = 0; };
     struct Conn {
@@ -84,7 +85,7 @@ private:
         std::vector<Path> paths; int cur = -1; int switches = 0;
         std::deque<Rel> out; uint16_t relOut = 0, relIn = 0; std::map<uint16_t, Bytes> early; bool ackDue = false; int64_t ackAt = 0;
         uint64_t in = 0, outB = 0; int64_t lossAt = 0; uint16_t dataOut = 0, dataTop = 0, lossTop = 0; uint32_t lossGot = 0; bool dataAny = false; float loss = 0;
-        uint64_t room = 0, nonce = 0; std::string game; std::vector<Addr> relays; size_t relayAt = 0; int64_t joinAt = 0, joinedAt = 0; std::string joinWhy; uint32_t unrelSeen = 0;
+        uint64_t room = 0, nonce = 0; std::string game; std::vector<Addr> relays; size_t relayAt = 0; int64_t joinAt = 0, joinedAt = 0, hereAt = 0; std::string joinWhy; uint32_t unrelSeen = 0;
     };
     void on(const Addr& from, const Bytes& b);
     void onPeer(const Addr& from, Path via, const uint8_t* p, size_t n);
@@ -113,7 +114,7 @@ private:
     uint8_t pk_[32], sk_[64], cpk_[32], csk_[32];
     std::map<Addr, RelayState> relays_;
     int64_t shout_ = 0; uint64_t shoutNonce_ = 0;
-    std::string browse_; uint64_t listNonce_ = 0;
+    std::string browse_; uint64_t listNonce_ = 0, othersNonce_ = 0;
     struct Seen { RoomInfo r; std::map<Addr, std::pair<int, int64_t>> by; };
     std::map<uint64_t, Seen> rooms_;
     std::optional<RoomAd> ad_;

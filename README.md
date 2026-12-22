@@ -26,6 +26,8 @@ membership won in a game (Grassroots) was registered through our gifter on 2 Dec
 | Path | What |
 |---|---|
 | [`sdk/gk`](sdk/gk) | the C++17 library (`game.h` is where to start) |
+| [`sdk/rt`](sdk/rt) | real-time multiplayer: rooms, relays, direct connections ([how](docs/realtime.md)) |
+| [`relay`](relay) | `gk-relay`: a gaming relay anyone can run |
 | [`sdk/wasm`](sdk/wasm) | the verifier ABI v1, its build script and the native-vs-wasm comparison |
 | [`sdk/vendor.sh`](sdk/vendor.sh) | copies `sdk/gk` into a game core (and `sdk/qml/GameShell.qml` into its view) |
 | [`sdk/test`](sdk/test) | the test kit every game's tests run on (replay, tamper, claim checks) |
@@ -34,10 +36,12 @@ membership won in a game (Grassroots) was registered through our gifter on 2 Dec
 | [`games/grassroots`](games/grassroots) | a maze chase on gamekit: core module, view, verifier, tests |
 | [`games/skyway`](games/skyway) | an 8-bit stunt racer on gamekit: core module, view, verifier, tests |
 | [`games/bubble`](games/bubble) | grow by eating, with an endless mode for the leaderboard |
+| [`games/ohmageddon`](games/ohmageddon) | an electric arena shooter for up to eight, in real time |
 | [`arcade`](arcade) | the Logos Arcade: a signed directory of games, their high scores (checked by each game's WASM verifier), Play via Basecamp intents |
 | [`gifter`](gifter) | `gamekit_gifter`: the allocator's `gk-play` auth vector for every allowlisted game, on WASM verifiers |
 | [`arcade/repo`](arcade/repo) | the Arcade's Basecamp repository: approved games, mirrored |
 | [`docs/guide.md`](docs/guide.md) | how to build a game on gamekit and get it allowlisted |
+| [`docs/realtime.md`](docs/realtime.md) | real-time multiplayer: how it works, how to use it, how to test it |
 | [`docs/submit.md`](docs/submit.md) | how to get a game into the Arcade, and how we review it |
 
 ## Quick look

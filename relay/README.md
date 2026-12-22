@@ -37,5 +37,5 @@ ProtectHome=yes
 WantedBy=multi-user.target
 ```
 
-**What it costs:** about 50 kbit/s each way per player it carries (Ohmageddon, 3 fighters; more with a full
-arena), and nothing for players who connect directly. `--mbit` caps the total.
+**What it costs:** about 120 kbit/s down and 40 up per player it carries (Ohmageddon with a full arena of eight), and
+next to nothing for players who connect directly. `--mbit` caps the total.

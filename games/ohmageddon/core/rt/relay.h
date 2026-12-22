@@ -32,6 +32,7 @@ public:
     Relay(Wire& w, RelayConfig cfg, Wire* probe = nullptr);
     void poll(int64_t now);                  // everything waiting on the wire, and expiry
     RelayStats stats() const;
+    void others(const std::vector<Addr>& up) { std::lock_guard<std::mutex> l(m_); others_ = up; }     // relays to tell players about
     void configure(const RelayConfig& c);    // open rooms stay
     uint64_t probed() const { std::lock_guard<std::mutex> l(m_); return probed_; }     // the last kProbe that got in from outside
 private:
@@ -53,7 +54,7 @@ private:
     std::map<std::pair<Addr, uint64_t>, uint32_t> byJoin_;
     std::map<uint32_t, std::pair<int64_t, int>> work_;     // per address: signatures and lists this second
     double total_ = 0; int64_t totalAt_ = 0, sweep_ = 0;
-    RelayStats st_; uint64_t probed_ = 0;
+    RelayStats st_; uint64_t probed_ = 0; std::vector<Addr> others_;
     mutable std::mutex m_;
 };
 
@@ -66,6 +67,7 @@ public:
     bool running() const { return (bool)relay_; }
     uint16_t port() const { return port_; }
     uint64_t probed() const { return relay_ ? relay_->probed() : 0; }
+    void others(const std::vector<Addr>& up) { if (relay_) relay_->others(up); }
     void configure(const RelayConfig& c) { if (relay_) relay_->configure(c); }
     RelayStats stats() const { return relay_ ? relay_->stats() : RelayStats(); }
 private:
