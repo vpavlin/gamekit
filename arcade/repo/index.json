@@ -1,7 +1,7 @@
 {
  "schemaVersion": 2,
  "repositoryName": "logos-arcade",
- "generatedAt": "2026-12-22T17:33:12Z",
+ "generatedAt": "2026-12-22T21:38:51Z",
  "packages": [
   {
    "name": "arcade",
@@ -1115,6 +1115,54 @@
   {
    "name": "ohmageddon",
    "versions": [
+    {
+     "releasedAt": "2026-12-22T21:38:51Z",
+     "publisherRef": "ohmageddon-v0.1.2",
+     "url": "https://github.com/vpavlin/gamekit/releases/download/arcade-repo/ohmageddon-0.1.2.lgx",
+     "size": 450730,
+     "sha256": "2a54f8125fb21cd5bf597d0fd9085f320ede7e803d3a07f99019b9bfc0fb075c",
+     "rootHash": "9dd02e79535eaedd9bb6bcab3872b47c5943e85bb7f6d02f96b87b386fdb9cab",
+     "manifest": {
+      "author": "",
+      "category": "games",
+      "dependencies": [
+       "ohmageddon_core"
+      ],
+      "description": "An electric arena shooter for up to eight: blaster, railgun, EMP and taser. See who's playing and join, or start a match and send friends a code. Real-time and peer to peer: straight between players when possible, through relays anyone can run when not. Built on gamekit, the Logos game SDK",
+      "display_name": "Ohmageddon",
+      "hashes": {
+       "assets": "a30f4a9173dcfdc9e4a26aac5e3694522aea78e6a769763717ab76201ccb3e58",
+       "root": "9dd02e79535eaedd9bb6bcab3872b47c5943e85bb7f6d02f96b87b386fdb9cab",
+       "variants": "8baac49ce103696a429e4eecc21e70b08fafbef997b25ef86fa5080023c2a32d",
+       "variants/darwin-arm64": "1fe425ab6c21479ad55a6fa27279c3831a7cd8a211a0e73afd6e3df8514d2ef3",
+       "variants/linux-amd64": "1fe425ab6c21479ad55a6fa27279c3831a7cd8a211a0e73afd6e3df8514d2ef3",
+       "variants/linux-arm64": "1fe425ab6c21479ad55a6fa27279c3831a7cd8a211a0e73afd6e3df8514d2ef3"
+      },
+      "icon": "assets/icon.png",
+      "main": {},
+      "manifestVersion": "0.6.0",
+      "name": "ohmageddon",
+      "type": "ui_qml",
+      "version": "0.1.2",
+      "view": "qml/Main.qml"
+     },
+     "signature": {
+      "algorithm": "ed25519",
+      "did": "did:jwk:eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IkluNlNYTUNJTUxhTk8wSXZMMEg5dmllZ3B4UDc1cU9tSThYR2p6NXo2ZU0ifQ",
+      "linkedDids": [],
+      "signature": "9MXJ0NV8vzgWxanpryC8t0hvgHNRtpb4zjdbtbK8iguBYW49n3K+TPA+cqid95xnMATTFKKEHia5EmnVRXZHDw==",
+      "signer": {
+       "name": "Arcade by vpavlin",
+       "url": "https://vpavlin.xyz"
+      },
+      "version": 1
+     },
+     "icon": {
+      "path": "2a7496caf836a8c28295c19150f53dd50cfb5ab1abc090716836e94cd82d2edd.png",
+      "sha256": "2a7496caf836a8c28295c19150f53dd50cfb5ab1abc090716836e94cd82d2edd",
+      "size": 28194
+     }
+    },
     {
      "releasedAt": "2026-12-22T17:33:12Z",
      "publisherRef": "ohmageddon-v0.1.1",
