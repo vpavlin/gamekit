@@ -20,6 +20,8 @@ Item {
     property string title: ""; property string tagline: ""; property url icon: "icon.png"
     property var keys: []                     // [["W A S D", "move"], …]: shown for the first seconds
     property string help: ""                  // the same in the Esc menu, in a line or two
+    property string word: "match"; property string words: word + "es"      // what one is called: "race", "races"
+    property string next: "Next round"
     property string entering: "Starting…"
     property string practice: "Practise alone"; property string meanwhile: "you can practise"
     property var hostWith: ({}); property var practiceWith: ({})      // extra keys for "host" and "practice"
@@ -279,7 +281,7 @@ Item {
             Column {
                 id: standings; x: 20; y: 20; width: parent.width - 40; spacing: 4
                 Text { textFormat: Text.PlainText; width: parent.width; elide: Text.ElideRight; text: game.f && game.f.pause && root.roster.length ? (root.roster[0].me ? root.youWin : root.roster[0].name + " " + root.wins) : "Standings"; color: root.cText; font.pixelSize: 20; font.bold: true }
-                Text { visible: game.f !== null && game.f.pause; text: game.f && game.f.pause ? "Next round in " + Math.ceil(game.f.left / 1000) : ""; color: root.cSub; font.pixelSize: 13 }
+                Text { visible: game.f !== null && game.f.pause; text: game.f && game.f.pause ? root.next + " in " + Math.ceil(game.f.left / 1000) : ""; color: root.cSub; font.pixelSize: 13 }
                 Item { width: 1; height: 6 }
                 Row { width: parent.width; Repeater { model: ["Player", root.columns[0], root.columns[1], "Ping"]; Text { required property string modelData; required property int index; width: index === 0 ? parent.width - 210 : index === 3 ? 64 : 70; horizontalAlignment: index === 0 ? Text.AlignLeft : Text.AlignRight; text: modelData; color: root.cFaint; font.pixelSize: 12 } } }
                 Repeater {
@@ -320,16 +322,16 @@ Item {
                 ColumnLayout {
                     id: esc; width: parent.width; spacing: 12
                     Text { text: root.lobby.match ? root.lobby.match.title : root.title; color: root.cText; font.pixelSize: 20; font.bold: true; Layout.fillWidth: true; elide: Text.ElideRight; textFormat: Text.PlainText }
-                    Text { text: "The match goes on while this is open."; color: root.cSub; font.pixelSize: 13 }
+                    Text { text: "The " + root.word + " goes on while this is open."; color: root.cSub; font.pixelSize: 13 }
                     CodeRow { visible: !!root.lobby.match; Layout.fillWidth: true }
                     Text { text: root.help + "\nTab or X standings · T chat"; color: root.cSub; font.pixelSize: 13; lineHeight: 1.25; Layout.fillWidth: true; wrapMode: Text.Wrap }
                     Loader { Layout.fillWidth: true; sourceComponent: root.settings; visible: root.settings !== null }
                     RowLayout { visible: root.pictureChoice; spacing: 6; Text { text: "Picture"; color: root.cText; font.pixelSize: 14; Layout.preferredWidth: 110 } Repeater { model: ["Auto", "Fast", "Sharp"]; RtChip { required property string modelData; required property int index; text: modelData; on: root.quality === index; onClicked: { root.quality = index; root.pace(); root.keep({}) } } } }
-                    Text { visible: root.closing; Layout.fillWidth: true; wrapMode: Text.Wrap; color: root.cText; font.pixelSize: 14; text: "Close the match for everyone? " + (root.humans === 1 ? "1 other player is in it." : root.humans + " other players are in it.") }
+                    Text { visible: root.closing; Layout.fillWidth: true; wrapMode: Text.Wrap; color: root.cText; font.pixelSize: 14; text: "Close the " + root.word + " for everyone? " + (root.humans === 1 ? "1 other player is in it." : root.humans + " other players are in it.") }
                     RowLayout {
                         Layout.topMargin: 6; spacing: 10
                         LogosButton {
-                            text: root.closing ? "Close for everyone" : root.lobby.match ? "Close match" : "Leave match"
+                            text: root.closing ? "Close for everyone" : (root.lobby.match ? "Close " : "Leave ") + root.word
                             onClicked: { if (root.lobby.match && root.humans > 0 && !root.closing) { root.closing = true; return } root.menuOpen = false; root.command({ do: "leave" }) }
                         }
                         LogosButton { text: "Keep playing"; variant: LogosButton.Variant.Primary; onClicked: { root.menuOpen = false; root.forceActiveFocus() } }
@@ -345,7 +347,7 @@ Item {
     component CodeRow: ColumnLayout {
         spacing: 4
         readonly property string code: root.lobby.match ? root.lobby.match.code : ""
-        Text { text: "Match code"; color: root.cSub; font.pixelSize: 12 }
+        Text { text: root.word.charAt(0).toUpperCase() + root.word.slice(1) + " code"; color: root.cSub; font.pixelSize: 12 }
         RowLayout {
             spacing: 8; Layout.fillWidth: true
             TextInput { id: codeText; text: code || "waiting for a relay…"; readOnly: true; selectByMouse: true; color: code ? root.cText : root.cFaint; font.pixelSize: 15; font.family: "monospace"; Layout.fillWidth: true; clip: true }
@@ -384,7 +386,7 @@ Item {
                     Layout.fillWidth: true; Layout.alignment: Qt.AlignTop; Layout.preferredWidth: 580; implicitHeight: list.implicitHeight + 36; radius: 12; color: root.cSurface; border.color: root.cLine
                     ColumnLayout {
                         id: list; x: 18; y: 18; width: parent.width - 36; spacing: 10
-                        RowLayout { Layout.fillWidth: true; Text { text: "Open matches"; color: root.cText; font.pixelSize: 18; font.bold: true; Layout.fillWidth: true } Rectangle { visible: root.found; width: 8; height: 8; radius: 4; color: root.cOk } BusyIndicator { visible: !root.found; running: visible && root.mode === "menu"; Layout.preferredWidth: 22; Layout.preferredHeight: 22 } Text { text: root.lobby.relaysUp > 0 ? root.lobby.relaysUp + (root.lobby.relaysUp === 1 ? " relay" : " relays") : ""; color: root.cSub; font.pixelSize: 12 } }
+                        RowLayout { Layout.fillWidth: true; Text { text: "Open " + root.words; color: root.cText; font.pixelSize: 18; font.bold: true; Layout.fillWidth: true } Rectangle { visible: root.found; width: 8; height: 8; radius: 4; color: root.cOk } BusyIndicator { visible: !root.found; running: visible && root.mode === "menu"; Layout.preferredWidth: 22; Layout.preferredHeight: 22 } Text { text: root.lobby.relaysUp > 0 ? root.lobby.relaysUp + (root.lobby.relaysUp === 1 ? " relay" : " relays") : ""; color: root.cSub; font.pixelSize: 12 } }
                         Repeater {
                             model: root.sorted
                             Rectangle {
@@ -403,7 +405,7 @@ Item {
                         ColumnLayout {      // nobody yet
                             visible: root.lobby.rooms.length === 0; Layout.fillWidth: true; Layout.topMargin: 14; Layout.bottomMargin: 14; spacing: 6
                             Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: root.found ? "Nobody is playing right now." : root.longWait ? "Still no connection to other players" : "Finding other players…"; color: root.cText; font.pixelSize: 15 }
-                            Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; color: root.cSub; font.pixelSize: 13; text: root.lobby.relaysUp > 0 ? "Start one: it shows up here for everyone, and " + root.meanwhile + " until somebody joins." : root.longWait ? "Check that you're online. It keeps trying." : "The first time this takes a minute or two. Practise meanwhile: we'll tell you when a match is open." }
+                            Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; color: root.cSub; font.pixelSize: 13; text: root.lobby.relaysUp > 0 ? "Start one: it shows up here for everyone, and " + root.meanwhile + " until somebody joins." : root.longWait ? "Check that you're online. It keeps trying." : "The first time this takes a minute or two. Practise meanwhile: we'll tell you when a " + root.word + " is open." }
                         }
                     }
                 }
@@ -417,7 +419,7 @@ Item {
                             Text { text: "Your name"; color: root.cSub; font.pixelSize: 12 }
                             LogosTextField { id: nameField; Layout.fillWidth: true; placeholderText: "Player"; onTextChanged: if (root.lobbyIn) nameWait.restart() }
                             Timer { id: nameWait; interval: 500; onTriggered: root.saveName() }
-                            LogosButton { Layout.fillWidth: true; text: "Start a match"; enabled: root.mode === "menu"; variant: root.found && root.best === "" ? LogosButton.Variant.Primary : LogosButton.Variant.Secondary; onClicked: root.act(Object.assign({ do: "host", "private": root.priv }, root.hostWith)) }
+                            LogosButton { Layout.fillWidth: true; text: "Start a " + root.word; enabled: root.mode === "menu"; variant: root.found && root.best === "" ? LogosButton.Variant.Primary : LogosButton.Variant.Secondary; onClicked: root.act(Object.assign({ do: "host", "private": root.priv }, root.hostWith)) }
                             Text { visible: !root.found; Layout.fillWidth: true; wrapMode: Text.Wrap; text: "Others will see it once a connection is found."; color: root.cSub; font.pixelSize: 12 }
                             RowLayout { spacing: 6; RtChip { text: "Open to all"; on: !root.priv; onClicked: root.priv = false } RtChip { text: "Friends only"; on: root.priv; onClicked: root.priv = true } }
                             Text { Layout.fillWidth: true; wrapMode: Text.Wrap; text: root.priv ? "Not in the list. Only people with your code can join." : "In the list for everyone."; color: root.cSub; font.pixelSize: 12 }
@@ -452,7 +454,7 @@ Item {
                         Text { visible: root.relayMore || !relCard.r.on; Layout.fillWidth: true; wrapMode: Text.Wrap; color: root.cSub; font.pixelSize: 13; text: "Pass on the games of players who can't reach each other. This announces your internet address publicly, so they can find you." }
                         Text { visible: root.relayMore; Layout.fillWidth: true; wrapMode: Text.Wrap; color: root.cSub; font.pixelSize: 13; text: "It uses up to " + (relCard.r.mbit || 20) + " Mbit/s of your connection, and can't read the games. It runs until you switch it off or close Basecamp, and starts again the next time you open " + root.title + ". After you switch it off, players' computers may remember the address for up to three days. You don't need it to play." }
                         Text { Layout.fillWidth: true; visible: text !== ""; wrapMode: Text.Wrap; font.pixelSize: 13; color: root.relayNote !== "" || relCard.r.reach === "error" ? root.cBad : relCard.r.reach === "public" ? root.cOk : root.cSub
-                            text: root.relayNote !== "" ? root.relayNote : relCard.r.reach === "error" ? root.sentence(relCard.r.error) : !root.relayMore ? "" : relCard.r.reach === "public" ? "On. " + relCard.r.links + (relCard.r.links === 1 ? " player" : " players") + " in " + relCard.r.rooms + (relCard.r.rooms === 1 ? " match" : " matches") + " connected through you, at " + relCard.r.address + "." : relCard.r.reach === "closed" ? "On, but only for your home network. To help players elsewhere, your router must let UDP port " + relCard.r.port + " through to this computer." : relCard.r.reach === "unknown" ? "On for your home network. We can't tell yet whether players elsewhere can use it." : relCard.r.reach === "checking" ? "Checking whether players elsewhere can use it…" : "" }
+                            text: root.relayNote !== "" ? root.relayNote : relCard.r.reach === "error" ? root.sentence(relCard.r.error) : !root.relayMore ? "" : relCard.r.reach === "public" ? "On. " + relCard.r.links + (relCard.r.links === 1 ? " player" : " players") + " in " + relCard.r.rooms + (relCard.r.rooms === 1 ? " " + root.word : " " + root.words) + " connected through you, at " + relCard.r.address + "." : relCard.r.reach === "closed" ? "On, but only for your home network. To help players elsewhere, your router must let UDP port " + relCard.r.port + " through to this computer." : relCard.r.reach === "unknown" ? "On for your home network. We can't tell yet whether players elsewhere can use it." : relCard.r.reach === "checking" ? "Checking whether players elsewhere can use it…" : "" }
                         GridLayout {
                             visible: root.relayMore; Layout.fillWidth: true; columns: 2; columnSpacing: 10; rowSpacing: 8
                             Text { text: "UDP port"; color: root.cText; font.pixelSize: 13 } LogosTextField { id: portField; Layout.fillWidth: true; text: "47700" }

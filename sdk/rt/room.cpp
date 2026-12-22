@@ -62,11 +62,11 @@ void Room::stop(const std::string& why) {
 }
 
 void Room::start(const json& c, bool practice) {
-    stop("the host started another match"); error_.clear(); practice_ = practice;
+    stop("the host started another " + o_.word); error_.clear(); practice_ = practice;
     host_ = o_.host(c, practice, [this](int p, const Bytes& b, bool rel) { if (p == 0) { if (me_) me_->message(b.data(), b.size(), rel, steadyNow()); } else net_->node().send(p, b, rel); });
     me_ = o_.play(me(), [this](const Bytes& b, bool rel) { if (host_) host_->message(0, b.data(), b.size(), rel, steadyNow()); }); state_ = "playing"; me_->hello();
     if (practice) return;
-    ad_ = RoomAd(); ad_.game = o_.game; ad_.name = cleanText(text(c, "title"), kNameMax); if (ad_.name.empty()) ad_.name = cleanText(me() + "'s match", kNameMax);
+    ad_ = RoomAd(); ad_.game = o_.game; ad_.name = cleanText(text(c, "title"), kNameMax); if (ad_.name.empty()) ad_.name = cleanText(me() + "'s " + o_.word, kNameMax);
     ad_.info = host_->info(); ad_.players = 1; ad_.max = o_.max; ad_.priv = c.contains("private") && c["private"].is_boolean() && c["private"].get<bool>(); net_->node().host(ad_);
 }
 
@@ -80,9 +80,9 @@ std::string Room::command(const std::string& s) {
     const json c = json::parse(s, nullptr, false); if (!c.is_object()) return no("not a command").dump();
     const std::string w = text(c, "do"); const std::string ok = json{{"ok", true}}.dump(); std::lock_guard<std::mutex> l(m_); asked_ = steadyNow();
     if (w == "host" || w == "practice") { start(c, w == "practice"); return ok; }
-    if (w == "join") { const RoomInfo* r = net_->room(text(c, "id")); if (!r) return no("that match is gone").dump(); const RoomInfo k = *r; stop(""); error_.clear(); state_ = "joining"; net_->node().join(k); return ok; }
-    if (w == "code") { uint64_t id; Addr a; if (!Node::readCode(text(c, "code"), id, a)) return no("that isn't a match code: check it for a typo").dump(); stop(""); error_.clear(); state_ = "joining"; net_->node().joinCode(text(c, "code"), o_.game); return ok; }
-    if (w == "leave") { stop("the host closed the match"); error_.clear(); return ok; }
+    if (w == "join") { const RoomInfo* r = net_->room(text(c, "id")); if (!r) return no("that " + o_.word + " is gone").dump(); const RoomInfo k = *r; stop(""); error_.clear(); state_ = "joining"; net_->node().join(k); return ok; }
+    if (w == "code") { uint64_t id; Addr a; if (!Node::readCode(text(c, "code"), id, a)) return no("that isn't a " + o_.word + " code: check it for a typo").dump(); stop(""); error_.clear(); state_ = "joining"; net_->node().joinCode(text(c, "code"), o_.game); return ok; }
+    if (w == "leave") { stop("the host closed the " + o_.word); error_.clear(); return ok; }
     if (w == "chat") { if (me_) me_->chat(text(c, "text")); return ok; }
     return net_->command(c).dump();
 }

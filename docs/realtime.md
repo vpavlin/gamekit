@@ -31,7 +31,30 @@ don't. `games/ohmageddon` uses all of it.
 Packets are sealed between player and host (X25519, ChaCha20-Poly1305, fresh keys per connection; the
 player checks the host's key against the room id). A relay sees addresses and sizes, not the game.
 
-## Using it
+## Making a game
+
+`games/tarmacaroni` (toy cars, about 300 lines of core and 130 of view) is the one to copy; `games/ohmageddon` shows the
+rest. A game writes its rules, what goes into a packet, and its picture. The SDK has everything around that:
+
+| Part | What it does |
+|---|---|
+| `sdk/rt/room.h` | The core module behind `lobby()`, `command()` and `frame()`: a thread, hosting, practice, joining, leaving, closed tabs, test logs. You bring a `HostGame` and a `PlayerGame` |
+| `sdk/rt/feel.h` | Your own body at once (`Own`, `Glide`), others evenly (`Timeline`, `Track`), inputs that can't outrun time (`Hands`), fixed steps (`Beat`) |
+| `sdk/qml/RtShell.qml` | The view's root: open matches, codes, the relay switch, standings, chat, the Esc menu, the frame loop, holding the mouse. Your drawing goes inside |
+| `sdk/rt/online.h` | One level down: rooms, relays, sealed connections. For a game that wants something else than a `Room` |
+
+How a match runs: the host steps the game 60 times a second and sends each player a snapshot 30 times a second: the
+host's time, the number of the last input it has used, that player's own body in full, and the others. A player sends its
+last five inputs every step. On a snapshot: `Timeline::arrived`, `Own::settle`, `Glide::moved`, and the others go into
+their `Track`s. The step function must be the same code on both sides.
+
+`sdk/vendor.sh games/NAME/core --rt` and `sdk/vendor.sh games/NAME/ui --rt` copy the parts in (`--check` in tests).
+
+What `RtShell` reads from a frame, besides what your picture needs: `rv` (a number that changes with the roster), `roster`
+when the view's `rv` is old (`[{id, name, color, bot, score, deaths, ping, me}]`, best first), `feed` (`[{chat, by, byC}]`,
+`{join}`, `{left}` or `{by, byC, who, whoC, mine, me}`), `pause` and `left` between rounds, `late` (ms since the last news).
+
+## Going lower
 
 Copy it into your core: `sdk/vendor.sh games/NAME/core --rt` (then `--rt --check` in tests). See
 `games/ohmageddon/core/flake.nix` for libp2p, which service discovery needs.

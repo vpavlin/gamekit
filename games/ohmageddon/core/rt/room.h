@@ -51,6 +51,7 @@ struct RoomOptions {
     std::string dir;                                // where settings are kept
     Discovery::Call libp2p;                         // libp2pNode(false); null: no discovery
     int max = 8;                                    // players in a match
+    std::string word = "match";                     // what one is called: "Ada's race"
     // options: the "host" or "practice" command as the view sent it. Check what's in it (Room::num).
     std::function<std::unique_ptr<HostGame>(const nlohmann::json& options, bool practice, HostSend)> host;
     std::function<std::unique_ptr<PlayerGame>(const std::string& name, PlayerSend)> play;

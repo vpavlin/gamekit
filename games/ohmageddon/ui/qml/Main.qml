@@ -15,7 +15,7 @@ RtShell {
     verb: function (m) { return ["", "blasted", "railed", "shorted", "tased"][m.w] || "" }
     mouseLook: true; pictureChoice: true
     hostWith: ({ bots: root.bots }); practiceWith: ({ bots: root.bots === 0 ? 4 : root.bots + 1 })
-    options: Component { RowLayout { spacing: 6; Text { text: "Bots"; color: root.cText; font.pixelSize: 14 } Repeater { model: [0, 3, 5]; RtChip { required property int modelData; text: modelData === 0 ? "None" : modelData === 3 ? "A few" : "Many"; on: root.bots === modelData; onClicked: root.bots = modelData } } } }
+    options: Component { RowLayout { spacing: 6; Text { text: "Bots"; color: root.cText; font.pixelSize: 14 } Repeater { model: [0, 3, 5]; RtChip { required property int modelData; text: modelData === 0 ? "None" : modelData === 3 ? "A few" : "Many"; on: root.bots === modelData; onClicked: root.bots = modelData } } Item { Layout.fillWidth: true } } }
     settings: Component { ColumnLayout { spacing: 12
         RtSlide { name: "Mouse speed"; lo: 0.2; hi: 3; value: root.sens; show: root.sens.toFixed(1); onMoved: function (v) { root.sens = Math.round(v * 10) / 10 } onDone: root.save() }
         RtSlide { name: "Field of view"; lo: 70; hi: 120; value: root.fov; show: Math.round(root.fov) + "°"; onMoved: function (v) { root.fov = Math.round(v) } onDone: root.save() }
