@@ -335,11 +335,33 @@
  },
  {
   "game": "ohmageddon",
+  "name": "ohmageddon",
+  "version": "0.1.1",
+  "sha256": "73201b315cd9c1c63b420b14aa2a8f283095abbf4bb3162abecc249141df752a",
+  "source": "github.com/vpavlin/gamekit@e8e20bda748dc338398f86d782f163bfbd227432",
+  "from": "ohmageddon-0.1.1.lgx",
+  "approved": "2026-12-22",
+  "dependencies": [
+   "ohmageddon_core"
+  ]
+ },
+ {
+  "game": "ohmageddon",
   "name": "ohmageddon_core",
   "version": "0.1.0",
   "sha256": "48111de006d004284d66a2e23023f749da2aa8e3572beb5f708ba6ab7c5a0594",
   "source": "github.com/vpavlin/gamekit@54d1936ebb4b556b3e76cdd598a1ceda7c5e83b6",
   "from": "ohmageddon_core-0.1.0.lgx",
+  "approved": "2026-12-22",
+  "dependencies": []
+ },
+ {
+  "game": "ohmageddon",
+  "name": "ohmageddon_core",
+  "version": "0.1.1",
+  "sha256": "ee2266b2e728cc209f30a355fedfcc9b66bcff9e445c1d1101046f0c0c748235",
+  "source": "github.com/vpavlin/gamekit@e8e20bda748dc338398f86d782f163bfbd227432",
+  "from": "ohmageddon_core-0.1.1.lgx",
   "approved": "2026-12-22",
   "dependencies": []
  },
@@ -514,6 +536,28 @@
     "version": ">=0.4.0"
    }
   ]
+ },
+ {
+  "game": "tarmacaroni",
+  "name": "tarmacaroni",
+  "version": "0.1.0",
+  "sha256": "6c05c9559abc7fa657cd60bf496f65a1110dd4dce0301d9227d11bd6a2bb8aab",
+  "source": "github.com/vpavlin/gamekit@e8e20bda748dc338398f86d782f163bfbd227432",
+  "from": "tarmacaroni-0.1.0.lgx",
+  "approved": "2026-12-22",
+  "dependencies": [
+   "tarmacaroni_core"
+  ]
+ },
+ {
+  "game": "tarmacaroni",
+  "name": "tarmacaroni_core",
+  "version": "0.1.0",
+  "sha256": "07b2ad64eb4c6f42827fa9ea2beacd55ac076421c2fc951fa279baa67545b48a",
+  "source": "github.com/vpavlin/gamekit@e8e20bda748dc338398f86d782f163bfbd227432",
+  "from": "tarmacaroni_core-0.1.0.lgx",
+  "approved": "2026-12-22",
+  "dependencies": []
  },
  {
   "game": "whisperbox",
