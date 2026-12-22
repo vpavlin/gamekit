@@ -90,7 +90,7 @@ void ClientSide::message(const uint8_t* p, size_t n, bool, int64_t now) {
     Reader r(p, n); const uint8_t t = r.u8();
     auto say = [&](json j) { j["n"] = ++feedN_; feed_.push_back({now, j}); while (feed_.size() > 8) feed_.pop_front(); };
     if (t == 'S') { snapshot(r, now); return; }
-    if (t == 'W') { r.u8(); me_ = r.u8(); goal_ = r.u8(); return; }
+    if (t == 'W') { r.u8(); me_ = std::min<int>(r.u8(), kMaxPlayers - 1); goal_ = r.u8(); return; }
     if (t == 'N') { refused_ = cleanText(r.str(100), 100); if (refused_.empty()) refused_ = "refused"; return; }
     if (t == 'R') {
         const int k = r.u8(); std::map<int, Who> v; for (int i = 0; i < k && i < kMaxPlayers; i++) { const int id = r.u8() & 7; Who q; const uint8_t c = r.u8(); q.color = c & 7; q.bot = c & 128; q.score = (int16_t)r.u16(); q.deaths = r.u16(); q.ping = r.u16(); q.name = cleanText(r.str(20), 20); if (!r.ok) return; v[id] = q; }

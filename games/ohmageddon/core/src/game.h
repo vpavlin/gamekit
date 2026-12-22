@@ -24,7 +24,7 @@ private:
     void run(); void tick(int64_t now); void startHost(const nlohmann::json& c, bool practice); void stopAll(const std::string& why); std::string info() const;
     std::string dir_; gk::rt::Discovery::Call p2p_; std::unique_ptr<gk::rt::Online> net_;
     std::unique_ptr<HostSide> host_; std::unique_ptr<ClientSide> me_; std::string state_ = "menu", error_; gk::rt::RoomAd ad_; bool practice_ = false;
-    Input in_; bool pilot_ = false; std::string log_; int64_t logAt_ = 0, pilotAt_ = 0; std::string tape_; double tapeAt_ = 0; int tapeRv_ = -1; int fps_ = 0, scale_ = 0, frames_ = 0; int64_t framed_ = 0; Pointer ptr_; std::mutex pm_;
+    Input in_; bool pilot_ = false; std::string log_; int64_t logAt_ = 0, pilotAt_ = 0; std::string tape_; double tapeAt_ = 0; int tapeRv_ = -1; int fps_ = 0, scale_ = 0, frames_ = 0; int64_t framed_ = 0, asked_ = 0; Pointer ptr_; std::mutex pm_;
     std::mutex m_; std::atomic<bool> stop_{false}; std::thread t_;
 };
 }

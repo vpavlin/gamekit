@@ -22,6 +22,8 @@ void Game::run() { while (!stop_) { net_->wait(3); std::lock_guard<std::mutex> l
 
 void Game::tick(int64_t now) {
     net_->poll();
+    // The core outlives its view: a closed tab says nothing. A view asks every two seconds, also behind another tab.
+    if (state_ != "menu" && asked_ && now - asked_ > 20000) { stopAll("the host left"); error_.clear(); std::lock_guard<std::mutex> l(pm_); ptr_.release(); }
     if (host_) {
         for (int p : net_->node().peerIds()) { const PeerStats s = net_->node().stats(p); if (s.open) host_->ping(p, s.rtt); }
         host_->poll(now); if (host_) { const int n = host_->players(); const std::string i = info(); if ((n != ad_.players || i != ad_.info) && !practice_) { ad_.players = n; ad_.info = i; net_->node().host(ad_); } }
@@ -59,14 +61,14 @@ void Game::startHost(const json& c, bool practice) {
 }
 
 std::string Game::lobby() {
-    std::lock_guard<std::mutex> l(m_); json j = net_->lobby(); j["state"] = state_; j["error"] = error_;
+    std::lock_guard<std::mutex> l(m_); asked_ = steadyNow(); json j = net_->lobby(); j["state"] = state_; j["error"] = error_;
     if (host_ && !practice_) j["match"] = {{"title", ad_.name}, {"private", ad_.priv}, {"players", ad_.players}, {"code", j["code"]}, {"homeCode", j["homeCode"]}, {"listed", j["listed"]}};
     return j.dump();
 }
 
 std::string Game::command(const std::string& s) {
     const json c = json::parse(s, nullptr, false); if (!c.is_object()) return no("not a command").dump();
-    const std::string w = c.contains("do") && c["do"].is_string() ? c["do"].get<std::string>() : ""; std::lock_guard<std::mutex> l(m_); auto str = [&](const char* k) { return c.contains(k) && c[k].is_string() ? c[k].get<std::string>() : std::string(); };
+    const std::string w = c.contains("do") && c["do"].is_string() ? c["do"].get<std::string>() : ""; std::lock_guard<std::mutex> l(m_); asked_ = steadyNow(); auto str = [&](const char* k) { return c.contains(k) && c[k].is_string() ? c[k].get<std::string>() : std::string(); };
     if (w == "host" || w == "practice") { startHost(c, w == "practice"); return json{{"ok", true}}.dump(); }
     if (w == "join") { const RoomInfo* r = net_->room(str("id")); if (!r) return no("that match is gone").dump(); const RoomInfo k = *r; stopAll(""); error_.clear(); state_ = "joining"; net_->node().join(k); return json{{"ok", true}}.dump(); }
     if (w == "code") { uint64_t id; Addr a; if (!Node::readCode(str("code"), id, a)) return no("that isn't a match code: check it for a typo").dump(); stopAll(""); error_.clear(); state_ = "joining"; net_->node().joinCode(str("code"), "ohmageddon"); return json{{"ok", true}}.dump(); }
@@ -79,7 +81,7 @@ std::string Game::frame(const std::string& s) {
     const json q = json::parse(s, nullptr, false); json j; bool grab = false; int rv = -1; json mouse;
     if (q.is_object()) { grab = q.contains("grab") && q["grab"].is_boolean() && q["grab"].get<bool>(); rv = num(q, "rv", -1, -1, 1 << 30); }
     { std::lock_guard<std::mutex> l(pm_); if (grab) { float x, y; if (ptr_.hold(x, y)) mouse = {x, y}; } else ptr_.release(); }
-    std::lock_guard<std::mutex> l(m_); const int64_t now = steadyNow(); framed_ = now; frames_++;
+    std::lock_guard<std::mutex> l(m_); const int64_t now = steadyNow(); framed_ = asked_ = now; frames_++;
     if (q.is_object()) { fps_ = num(q, "fps", 0, 0, 1000); scale_ = num(q, "scale", 0, 0, 100); }
     if (q.is_object() && !pilot_) { in_.buttons = (uint8_t)num(q, "b", 0, 0, 255); in_.weapon = (uint8_t)num(q, "w", 1, 0, 4); if (q.contains("y") && q["y"].is_number()) in_.yaw = q["y"].get<float>(); if (q.contains("p") && q["p"].is_number()) in_.pitch = q["p"].get<float>(); }
     if (me_ && me_->playing()) { j = me_->frame(now, rv); if (!host_) { const PeerStats t = net_->node().stats(0); j["net"] = {{"path", t.direct ? "direct" : "relay"}, {"rtt", t.rtt}, {"loss", std::lround(t.loss * 100)}}; } else j["net"] = {{"path", practice_ ? "practice" : "host"}, {"rtt", 0}, {"loss", 0}}; }
