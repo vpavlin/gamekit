@@ -5,7 +5,7 @@
 namespace gk::rt {
 
 namespace {
-constexpr int64_t kLostMs = 8000, kDirectQuietMs = 700, kRelayQuietMs = 1500;
+constexpr int64_t kLostMs = 8000, kSpeakMs = 10000, kDirectQuietMs = 700, kRelayQuietMs = 1500;
 constexpr size_t kOverhead = 11 + 16, kPlainMax = kMaxPacket - 7 - kOverhead;      // a relay adds 7
 enum : uint8_t { fData = 1, fRel, fAck, fPing, fPong, fClose, fHere };
 void nonce12(uint8_t n[12], uint32_t seq, uint8_t what) { std::memset(n, 0, 12); std::memcpy(n, &seq, 4); n[11] = what; }
@@ -27,7 +27,8 @@ Node::Node(Wire& w, const uint8_t seed[32], Events ev) : w_(w), ev_(std::move(ev
 void Node::addRelay(const Addr& a) { if (a.ok() && relays_.size() < 64) { auto& r = relays_[a]; r.i.at = a; r.kept = true; } }
 void Node::hint(const Addr& a) {
     if (!a.ok() || a.ip >> 28 >= 14 || a.ip >> 24 == 127 || a.ip >> 24 == 0 || relays_.count(a) || relays_.size() >= 40) return;
-    auto d = deaf_.find(a); if (d != deaf_.end()) { if (now_ < d->second) return; deaf_.erase(d); }
+    auto d = deaf_.find(a.ip); if (d != deaf_.end() && now_ >= d->second.first) { deaf_.erase(d); d = deaf_.end(); }
+    int same = d == deaf_.end() ? 0 : d->second.second; for (auto& [x, q] : relays_) same += x.ip == a.ip && !q.kept && !q.answered; if (same >= 2) return;      // one address, two guesses in ten minutes: false adverts can't drum on a stranger's ports
     auto& r = relays_[a]; r.i.at = a; r.told = now_;
 }
 void Node::removeRelay(const Addr& a) { relays_.erase(a); }
@@ -79,7 +80,7 @@ void Node::sendAd(RelayState& r) {
     std::vector<Addr> l; for (auto& a : w_.locals()) if (a.isPrivate() && l.size() < 3) l.push_back(a);
     if (r.i.at == own_) { Addr o = outside(); if (!o.ok() && ownPub_.ok() && !w_.locals().empty()) o = Addr{ownPub_.ip, w_.locals()[0].port}; if (o.ok()) l.push_back(o); }      // our own relay sees us from inside: tell it where others do
     b.u8((uint8_t)l.size()); for (auto& a : l) b.addr(a);
-    Writer m; m.addr(r.i.at).u64(r.cookie).raw(b.b.data(), b.b.size()); uint8_t sig[64]; crypto_sign_detached(sig, nullptr, m.b.data(), m.b.size(), sk_);
+    Writer m; m.raw(kAdSig, sizeof kAdSig - 1).addr(r.i.at).u64(r.cookie).raw(b.b.data(), b.b.size()); uint8_t sig[64]; crypto_sign_detached(sig, nullptr, m.b.data(), m.b.size(), sk_);
     Writer w = asked(kHost, r); w.addr(r.i.at).raw(pk_, 32).raw(sig, 64).raw(b.b.data(), b.b.size()); to(r.i.at, w); r.hosted = now_;
 }
 
@@ -94,6 +95,7 @@ std::string Node::code() const {
     for (uint8_t c : w.b) { acc = acc << 8 | c; bits += 8; while (bits >= 5) { bits -= 5; if (n && n % 4 == 0) s += '-'; s += kB32[acc >> bits & 31]; n++; } }
     return s;      // 15 bytes: 24 letters, 6 groups of 4
 }
+bool Node::homeCode(const std::string& s) { uint64_t id; Addr a; return readCode(s, id, a) && a.isPrivate(); }
 bool Node::readCode(const std::string& s, uint64_t& id, Addr& relay) {
     Bytes b; uint32_t acc = 0; int bits = 0, n = 0;
     for (char ch : s) {
@@ -122,7 +124,7 @@ void Node::join(const RoomInfo& r) {
 }
 bool Node::joinCode(const std::string& code, const std::string& game) {
     RoomInfo r; Addr a; if (!readCode(code, r.id, a)) return false;
-    addRelay(a); r.relays = {a}; join(r); conns_[0].game = game; return true;
+    addRelay(a); r.relays = {a}; join(r); conns_[0].game = game; conns_[0].code = a; return true;
 }
 
 void Node::tickJoin(Conn& c) {     // (re)introduce ourselves until a relay links us; also when that relay is gone
@@ -190,6 +192,7 @@ void Node::on(const Addr& from, const Bytes& b) {
     if (t == kHostOk) { r.u64(); r.addr(); const uint8_t st = r.u8(); if (!r.ok || !ad_) return; if (st == kOk) { s->hostOk = now_; s->i.refused.clear(); } else { s->hostOk = 0; s->i.refused = st == kFull ? "full" : "only for listed games and hosts"; } return; }
     if (t == kJoinOk) {
         const uint64_t n = r.u64(); const uint8_t st = r.u8(); auto it = conns_.find(0); if (it == conns_.end() || it->second.nonce != n || !r.ok || it->second.relays.empty()) return; Conn& c = it->second; if (from != c.relays[c.relayAt % c.relays.size()]) return;
+        if (st != kOk && c.code.ok() && from != c.code) { c.relayAt++; c.joinedAt = now_; return; }      // it was only a guess
         if (st != kOk) { c.joinWhy = st == kNoRoom ? "that room is gone" : st == kFull ? "the relay is full" : "the relay refused"; c.relayAt++; c.joinedAt = now_; if (st == kNoRoom && !c.open && c.relayAt >= c.relays.size() * 3) finish(0); return; }
         const uint32_t link = r.u32(); uint8_t key[32]; r.raw(key, 32); const int k = r.u8(); std::vector<Addr> v; for (int i = 0; i < k && i < 6; i++) v.push_back(r.addr());
         if (!r.ok || roomId(key, c.game) != c.room) { c.joinWhy = "the relay answered with another room"; return; }      // a relay can't pass itself off as the host
@@ -229,8 +232,9 @@ void Node::onInit(Path via, Reader r, size_t size) {
     const uint32_t cid = r.u32(); uint8_t ce[32]; r.raw(ce, 32); if (!r.ok || !cid) return;
     for (auto& [p, c] : conns_) if (c.host && c.theirs == cid && !std::memcmp(c.esk, ce, 32)) { find(c, via, true); raw(via, c.resp); return; }     // again: our answer was lost
     if (!via.relay) { bool met = false; for (auto& [k, v] : cands_) for (auto& a : v) met |= a == via.at; if (!met) return; }      // never met: a relay introduces players first
-    const Addr knock{via.at.ip, (uint16_t)0}; int half = 0, same = 0; for (auto& [p, o] : conns_) if (o.host && !o.open) { half++; same += o.knock == knock && !via.relay; }
-    if (half >= 16 || same >= 3) return;
+    Addr knock{via.at.ip, (uint16_t)0}; if (via.relay) { auto it = cands_.find({via.at, via.link}); if (it == cands_.end() || it->second.empty()) return; knock.ip = it->second[0].ip; }      // whoever is behind the relay: it saw them. Its word comes first; the player knocks again
+    int half = 0, same = 0, all = 0; for (auto& [p, o] : conns_) if (o.host) { half += !o.open; same += !o.open && o.knock == knock; all += o.knock == knock; }
+    if (half >= 16 || same >= 3 || all >= 12) return;
     if (now_ - initSec_ > 1000) { initSec_ = now_; inits_ = 0; } if (++inits_ > 40 || conns_.size() >= 32) return;
     Conn c; c.host = true; c.knock = knock; c.theirs = cid; c.born = c.heard = now_; std::memcpy(c.hkey, pk_, 32);
     uint8_t hs[32], hp[32], es[32], ee[32]; crypto_box_keypair(hp, hs);
@@ -280,10 +284,10 @@ void Node::frames(Conn& c, Path& via, Reader r) {      // via points into c.path
         const uint8_t f = r.u8();
         if (f == fData) {
             const uint16_t no = r.u16(); const size_t k = r.u16(); if (!r.has(k)) return;
-            const uint8_t* p = r.p + r.i; r.i += k; c.lossGot++; if (!c.dataAny) { c.dataAny = true; c.lossTop = c.dataTop = (uint16_t)(no - 1); } if ((int16_t)(no - c.dataTop) > 0) c.dataTop = no;
+            const uint8_t* p = r.p + r.i; r.i += k; c.spoke = true; c.lossGot++; if (!c.dataAny) { c.dataAny = true; c.lossTop = c.dataTop = (uint16_t)(no - 1); } if ((int16_t)(no - c.dataTop) > 0) c.dataTop = no;
             if (seq + 32 > c.rxTop || seq > c.rxTop) { if (ev_.message) ev_.message(peer, p, k, false); if (!still(peer, mine)) return; }
         } else if (f == fRel) {
-            const uint16_t id = r.u16(); const size_t k = r.u16(); if (!r.has(k)) return; const uint8_t* p = r.p + r.i; r.i += k; if (!c.ackDue) c.ackAt = now_; c.ackDue = true;
+            const uint16_t id = r.u16(); const size_t k = r.u16(); if (!r.has(k)) return; const uint8_t* p = r.p + r.i; r.i += k; c.spoke = true; if (!c.ackDue) c.ackAt = now_; c.ackDue = true;
             const int16_t d = (int16_t)(id - c.relIn); if (d < 0 || d > 200) continue;
             c.early.emplace(id, Bytes(p, p + k));
             for (auto it = c.early.find(c.relIn); it != c.early.end(); it = c.early.find(c.relIn)) { Bytes b = std::move(it->second); c.early.erase(it); c.relIn++; if (ev_.message) ev_.message(peer, b.data(), b.size(), true); if (!still(peer, mine)) return; }
@@ -346,7 +350,8 @@ void Node::tick(Conn& c) {
     }
     if (!c.host && now_ - c.hereAt >= 700 && (c.cur < 0 || c.paths[(size_t)c.cur].relay) && now_ - c.born < 15000) {      // the relay told the host once; that packet may be lost
         c.hereAt = now_; std::vector<Addr> v; for (auto& p : c.paths) if (p.relay) if (RelayState* r = relay(p.at)) if (r->i.you.ok()) { v.push_back(r->i.you); break; }
-        for (auto& a : w_.locals()) if (a.isPrivate() && v.size() < 5) v.push_back(a);
+        bool home = false; for (auto& p : c.paths) home |= p.at.isPrivate() || (!v.empty() && !p.relay && p.at.ip == v[0].ip);      // same house as the host? Others don't need to know our addresses in there
+        if (home) for (auto& a : w_.locals()) if (a.isPrivate() && v.size() < 5) v.push_back(a);
         Writer w; w.u8(fHere).u8((uint8_t)v.size()); for (auto& a : v) w.addr(a); const int q = best(c); if (q >= 0) sealed(c, c.paths[(size_t)q], w.b);
     }
     const int b = best(c); if (b != c.cur) { if (c.cur >= 0) c.switches++; c.cur = b; }
@@ -392,8 +397,9 @@ void Node::poll(int64_t now) {
         if (now - shout_ >= 3000 || !shout_) { shout_ = now; shoutNonce_ = (uint64_t)randombytes_random() << 32 | randombytes_random(); Writer w = packet(kHello); w.u64(0).u64(shoutNonce_); pad(w, 96); to(Addr{0xFFFFFFFFu, kRelayPort}, w); }      // a relay in this house
         for (auto it = relays_.begin(); it != relays_.end();) {
             const RelayState& q = it->second; if (q.kept || q.i.up || now - std::max(q.answered, q.told) <= 10000) { ++it; continue; }
-            if (deaf_.size() > 500) deaf_.clear();
-            deaf_[it->first] = now + 600000; it = relays_.erase(it);
+            if (deaf_.size() > 2000) deaf_.clear();
+            if (!q.answered) { auto& f = deaf_[it->first.ip]; f.first = now + 600000; f.second++; }
+            it = relays_.erase(it);
         }
     }
     if (active) {      // a relay knows of others: ask, now and then
@@ -410,7 +416,10 @@ void Node::poll(int64_t now) {
     for (auto& [p, c] : conns_) {
         if (c.closing) continue;
         tick(c);
-        if (now - c.heard > (c.open ? kLostMs : c.host ? 3000 : 10000)) { c.closing = true; c.why = c.open ? "connection lost" : !c.joinWhy.empty() ? c.joinWhy : c.host ? "" : "no answer from the host"; }
+        if (c.host && c.open && !c.spoke && now - c.born > kSpeakMs) { for (auto& q : c.paths) if (!q.dead && (q.valid || q.relay)) { Writer w; w.u8(fClose).str("said nothing", 80); sealed(c, q, w.b); } c.closing = true; c.why = "said nothing"; continue; }      // a place is for somebody who plays
+        if (c.txSeq > 0xFFFFFF00u) { c.closing = true; c.why = "connection worn out"; continue; }      // a sequence number seals one packet only
+        if (c.code.ok() && !c.open && now - c.born > 1500 && !up(c.code)) for (RelayState* r : near(8)) if (std::find(c.relays.begin(), c.relays.end(), r->i.at) == c.relays.end()) c.relays.push_back(r->i.at);      // the relay in the code is silent: others may know the room
+        if (now - c.heard > (c.open ? kLostMs : c.host ? 3000 : 10000)) { c.closing = true; c.why = c.open ? "connection lost" : !c.joinWhy.empty() ? c.joinWhy : c.host ? "" : c.code.ok() && !up(c.code) ? (c.code.isPrivate() ? "this code only works on the host's own network" : "the relay in this code doesn't answer") : "no answer from the host"; }
     }
     std::vector<std::pair<int, std::string>> gone; for (auto& [p, c] : conns_) if (c.closing) gone.push_back({p, c.why});
     for (auto& [p, why] : gone) { const bool was = conns_[p].open || !conns_[p].host; conns_.erase(p); if (was && ev_.closed) ev_.closed(p, why.empty() ? "left" : why); }

@@ -34,7 +34,7 @@ void Online::save() {
 
 void Online::startRelay() {
     const json& r = s_["relay"]; RelayConfig c; c.name = cleanText(r.value("title", std::string()), kNameMax); if (c.name.empty()) c.name = name().empty() ? "a player's relay" : cleanText(name() + "'s relay", kNameMax);
-    c.open = r.value("open", true); c.maxRooms = 30; c.maxLinks = 64; c.totalBytesPerSec = (int64_t)std::clamp(r.value("mbit", 20), 1, 1000) * 125000;
+    c.open = r.value("open", true); c.maxRooms = 30; c.maxLinks = 64; c.linksPerIp = 12; c.linksPerRoom = 24; c.totalBytesPerSec = (int64_t)std::clamp(r.value("mbit", 20), 1, 1000) * 125000;
     if (r.contains("hosts") && r["hosts"].is_array()) for (const auto& h : r["hosts"]) if (h.is_string()) c.hosts.insert(h.get<std::string>());
     const int port = std::clamp(r.value("port", (int)kRelayPort), 1024, 65535); relayWhy_.clear(); probe_ = 0; probeAt_ = probeOk_ = probeFrom_ = 0; told_ = {};
     if (relay_.running() && relay_.port() == port) { relay_.configure(c); reach_ = "checking"; return; }
@@ -60,13 +60,14 @@ void Online::tickRelay(int64_t now) {
 
 void Online::poll() {
     const int64_t now = steadyNow(); node_->poll(now);
-    if (now - took_ > 1000) { took_ = now; if (disc_) for (auto& a : disc_->relays()) if (!(told_.ok() && a == told_)) node_->hintRelay(a); if (relay_.running()) { const Addr own{0x7F000001u, relay_.port()}; node_->addRelay(own); node_->ownRelay(own, told_); relay_.others(node_->publicRelays()); relay_.self(told_); } tickRelay(now); }
+    if (now - took_ > 1000) { took_ = now; if (disc_) for (auto& r : node_->relays()) if (r.up) disc_->answered(r.at);
+        if (disc_) for (auto& a : disc_->relays()) if (!(told_.ok() && a == told_)) node_->hintRelay(a); if (relay_.running()) { const Addr own{0x7F000001u, relay_.port()}; node_->addRelay(own); node_->ownRelay(own, told_); relay_.others(node_->publicRelays()); relay_.self(told_); } tickRelay(now); }
 }
 
 const RoomInfo* Online::room(const std::string& id) { if (rooms_.empty()) rooms_ = node_->rooms(); for (auto& r : rooms_) if (r.idText() == id) return &r; rooms_ = node_->rooms(); for (auto& r : rooms_) if (r.idText() == id) return &r; return nullptr; }
 
 json Online::lobby() const {
-    json j = {{"name", name()}, {"code", node_->code()}, {"listed", node_->listedOn()}, {"view", s_.contains("view") ? s_["view"] : json::object()}}; rooms_ = node_->rooms();
+    json j = {{"name", name()}, {"code", node_->code()}, {"homeCode", Node::homeCode(node_->code())}, {"listed", node_->listedOn()}, {"view", s_.contains("view") ? s_["view"] : json::object()}}; rooms_ = node_->rooms();
     json v = json::array(); for (auto& r : rooms_) v.push_back({{"id", r.idText()}, {"name", r.name}, {"info", r.info}, {"players", r.players}, {"max", r.max}, {"open", r.open}, {"ping", r.ping}}); j["rooms"] = v;
     json l = json::array(); int up = 0; for (auto& r : node_->relays()) { const bool mine = relay_.running() && r.at.ip == 0x7F000001u; up += r.up; l.push_back({{"at", r.at.str()}, {"name", r.name}, {"up", r.up}, {"rtt", r.rtt}, {"rooms", r.rooms}, {"links", r.links}, {"lan", r.lan}, {"mine", mine}, {"allowlist", r.allowlist}, {"refused", r.refused}}); } j["relays"] = l; j["relaysUp"] = up;
     if (disc_) { const DiscoveryStatus d = disc_->status(); j["discovery"] = {{"state", d.state}, {"found", d.found}, {"advertised", d.advertised}, {"lookups", d.lookups}, {"hits", d.hits}, {"error", d.error}}; } else j["discovery"] = {{"state", "off"}};

@@ -54,6 +54,7 @@ Item {
     readonly property var sorted: root.lobby.rooms.slice().sort(function (a, b) { const fa = a.players >= a.max, fb = b.players >= b.max; return fa !== fb ? (fa ? 1 : -1) : b.players !== a.players ? b.players - a.players : (a.ping < 0 ? 9999 : a.ping) - (b.ping < 0 ? 9999 : b.ping) })
     readonly property string best: root.sorted.length && root.sorted[0].players < root.sorted[0].max ? root.sorted[0].id : ""
     property string note: ""; onNoteChanged: if (root.note !== "") menu.contentY = 0                  // what went wrong, in words
+    readonly property string homeOnly: "For now this code only works on your home network. It changes once a relay outside is found."
     property string mode: "menu"              // menu, joining, playing: the core's word
     property double since: Date.now()
     function poll() {
@@ -349,6 +350,7 @@ Item {
                 Text { text: "Send this code to your friends"; color: "white"; font.pixelSize: 14; font.bold: true }
                 Text { width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; text: root.lobby.match && root.lobby.match.code ? root.lobby.match.code : "Getting a code…"; color: "white"; font.pixelSize: 17; font.family: "monospace" }
                 Text { text: clipDone.running ? "Copied" : "Press C to copy it"; color: "#d0d0d8"; font.pixelSize: 12 }
+                Text { visible: !!root.lobby.match && root.lobby.match.homeCode === true; width: parent.width; wrapMode: Text.WordWrap; text: root.homeOnly; color: "white"; font.pixelSize: 12 }
             }
         }
         TextEdit { id: clip; visible: false }
@@ -469,6 +471,7 @@ Item {
             TextInput { id: codeText; text: code || "waiting for a relay…"; readOnly: true; selectByMouse: true; color: code ? root.cText : root.cFaint; font.pixelSize: 15; font.family: "monospace"; Layout.fillWidth: true; clip: true }
             LogosButton { text: copied.running ? "Copied" : "Copy"; enabled: code !== ""; onClicked: { codeText.selectAll(); codeText.copy(); codeText.deselect(); copied.restart() } Timer { id: copied; interval: 1500 } }
         }
+        Text { visible: !!root.lobby.match && root.lobby.match.homeCode === true; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: root.homeOnly; color: root.cSub; font.pixelSize: 12 }
     }
 
     // ==== the menu
@@ -566,7 +569,8 @@ Item {
                                 MouseArea { anchors.fill: parent; anchors.margins: -8; cursorShape: Qt.PointingHandCursor; onClicked: sw.flip() }
                             }
                         }
-                        Text { visible: root.relayMore; Layout.fillWidth: true; wrapMode: Text.Wrap; color: root.cSub; font.pixelSize: 13; text: "Your computer passes game traffic between players who can't reach each other directly, while Ohmageddon is open. It can't read the games. If the internet can reach it, its address is announced so that players can find it. You don't need it to play." }
+                        Text { visible: root.relayMore || !relCard.r.on; Layout.fillWidth: true; wrapMode: Text.Wrap; color: root.cSub; font.pixelSize: 13; text: "Pass on the games of players who can't reach each other. This announces your internet address publicly, so they can find you." }
+                        Text { visible: root.relayMore; Layout.fillWidth: true; wrapMode: Text.Wrap; color: root.cSub; font.pixelSize: 13; text: "It uses up to " + (relCard.r.mbit || 20) + " Mbit/s of your connection, and can't read the games. It runs until you switch it off or close Basecamp, and starts again the next time you open Ohmageddon. After you switch it off, players' computers may remember the address for up to three days. You don't need it to play." }
                         Text { Layout.fillWidth: true; visible: text !== ""; wrapMode: Text.Wrap; font.pixelSize: 13; color: root.relayNote !== "" || relCard.r.reach === "error" ? root.cBad : relCard.r.reach === "public" ? root.cOk : root.cSub
                             text: root.relayNote !== "" ? root.relayNote : relCard.r.reach === "error" ? root.sentence(relCard.r.error) : !root.relayMore ? "" : relCard.r.reach === "public" ? "On. " + relCard.r.links + (relCard.r.links === 1 ? " player" : " players") + " in " + relCard.r.rooms + (relCard.r.rooms === 1 ? " match" : " matches") + " connected through you, at " + relCard.r.address + "." : relCard.r.reach === "closed" ? "On, but only for your home network. To help players elsewhere, your router must let UDP port " + relCard.r.port + " through to this computer." : relCard.r.reach === "unknown" ? "On for your home network. We can't tell yet whether players elsewhere can use it." : relCard.r.reach === "checking" ? "Checking whether players elsewhere can use it…" : "" }
                         GridLayout {

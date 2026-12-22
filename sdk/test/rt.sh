@@ -7,3 +7,5 @@ for t in rt_test rt_attack; do
   g++ $F -std=c++17 -Wall -Wextra -I"$SI" -I"$GK_SDK/rt" "$GK_SDK/test/$t.cpp" "$GK_SDK"/rt/{wire,relay,node}.cpp -L"$SL" -lsodium -pthread -o "$OUT-$t"
   LD_LIBRARY_PATH="$SL" "$OUT-$t" "$@"
 done
+g++ $F -std=c++17 -Wall -Wextra -I"$NJ" -I"$GK_SDK/rt" "$GK_SDK/test/rt_discovery.cpp" "$GK_SDK"/rt/{wire,discovery}.cpp -pthread -o "$OUT-disc"
+"$OUT-disc"

@@ -11,6 +11,7 @@
 #include <functional>
 #include <map>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 #include <nlohmann/json.hpp>
@@ -37,7 +38,8 @@ public:
     Discovery(Call call, Config c);
     ~Discovery();
     void advertise(const Addr& at);      // {} stops
-    std::vector<Addr> relays() const;    // newest first; includes the cache's
+    std::vector<Addr> relays() const;    // the ones that ever answered first; includes the cache's
+    void answered(const Addr& at);       // it's really there: only such relays are remembered in the file, and they aren't crowded out
     DiscoveryStatus status() const;
 
     static std::string encode(const Addr& a);                 // the advert's data (hex text: it crosses JSON)
@@ -49,7 +51,8 @@ private:
     nlohmann::json call(const char* m, const nlohmann::json& a, int ms, std::string* why = nullptr);
     Call call_; Config c_;
     mutable std::mutex m_; std::condition_variable cv_; std::atomic<bool> stop_{false};
-    std::map<Addr, int64_t> seen_; Addr want_, have_; DiscoveryStatus st_;
+    bool take(const Addr& a, int64_t t);      // with m_ held
+    std::map<Addr, int64_t> seen_; std::set<Addr> good_; bool dirty_ = false; Addr want_, have_; DiscoveryStatus st_;
     std::thread t_; std::vector<std::thread> more_; std::atomic<int> hits_{0};
 };
 

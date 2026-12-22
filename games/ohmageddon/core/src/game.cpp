@@ -59,7 +59,7 @@ void Game::startHost(const json& c, bool practice) {
 
 std::string Game::lobby() {
     std::lock_guard<std::mutex> l(m_); json j = net_->lobby(); j["state"] = state_; j["error"] = error_;
-    if (host_ && !practice_) j["match"] = {{"title", ad_.name}, {"private", ad_.priv}, {"players", ad_.players}, {"code", j["code"]}, {"listed", j["listed"]}};
+    if (host_ && !practice_) j["match"] = {{"title", ad_.name}, {"private", ad_.priv}, {"players", ad_.players}, {"code", j["code"]}, {"homeCode", j["homeCode"]}, {"listed", j["listed"]}};
     return j.dump();
 }
 

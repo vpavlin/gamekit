@@ -17,7 +17,7 @@ namespace gk::rt {
 struct RelayConfig {
     std::string name = "gamekit relay";
     int maxRooms = 200, maxLinks = 500;
-    int roomsPerIp = 8, linksPerIp = 32;     // one address can't take it all (a school or a mobile network shares one)
+    int roomsPerIp = 8, linksPerIp = 32, linksPerRoom = 64;     // one address can't take it all (a school or a mobile network shares one)
     int linkBytesPerSec = 96 * 1024;        // each way
     int64_t totalBytesPerSec = 12 * 1024 * 1024;
     bool open = true;                        // false: only the hosts and games below
@@ -42,13 +42,14 @@ public:
 private:
     struct Room { uint64_t id; uint8_t key[32]; std::string game, name, info; uint8_t players, max, flags; uint16_t rtt; Addr at; int64_t seen, since; std::vector<Addr> locals; };
     struct End { Addr at; double budget = 0; int64_t refill = 0; };
-    struct Link { uint64_t room, nonce; End a, b; int64_t seen; };    // a: the player, b: the host
+    struct Link { uint64_t room, nonce; End a, b; int64_t seen, since; bool met = false; };    // a: the player, b: the host
     void on(const Addr& from, const Bytes& b, int64_t now);
     uint64_t cookie(const Addr& a, int64_t slot) const;
     bool known(const Addr& a, uint64_t c, int64_t now) const;
     void hello(const Addr& to, uint64_t nonce, int64_t now);
     void send(const Addr& to, const Writer& w) { w_.send(to, w.b.data(), w.b.size()); }
     bool allowed(const uint8_t key[32], const std::string& game) const;
+    static bool sameHome(const Room& q, const Addr& a);
     bool meant(const Addr& a, int64_t now);
     bool spend(End& e, size_t n, int64_t now);
     void dropRoom(uint64_t id);

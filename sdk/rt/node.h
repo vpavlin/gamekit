@@ -31,7 +31,7 @@ struct PeerStats { bool open = false, direct = false; Addr via; int rtt = -1; fl
 class Node {
 public:
     struct Events {
-        std::function<void(int peer)> opened;
+        std::function<void(int peer)> opened;        // a player who then sends nothing for ten seconds is let go: say hello first
         std::function<void(int peer, const std::string& why)> closed;
         std::function<void(int peer, const uint8_t* p, size_t n, bool reliable)> message;
     };
@@ -54,6 +54,7 @@ public:
     bool hosting() const { return ad_.has_value(); }
     int listedOn() const;                            // relays that list the room now
     std::string code() const;                        // what a friend types to join; "" until a relay has us
+    static bool homeCode(const std::string& code);   // its relay has a private address: it only works on this network
     static bool readCode(const std::string& s, uint64_t& id, Addr& relay);
 
     void join(const RoomInfo& r);                    // peer 0 opens, or closes with why
@@ -82,13 +83,13 @@ private:
     struct Path { bool relay; Addr at; uint32_t link = 0; int64_t heard = 0, pinged = 0, since = 0; int rtt = -1; bool valid = false, dead = false, told = false; int pings = 0; struct Ask { uint64_t n = 0; int64_t t = 0; }; Ask asked[4] = {}; };
     struct Rel { uint16_t id; Bytes b; int64_t sent = 0; };
     struct Conn {
-        int peer = 0; bool host = false, open = false, closing = false; std::string why;
+        int peer = 0; bool host = false, open = false, closing = false, spoke = false; std::string why;
         uint32_t mine = 0, theirs = 0; uint8_t esk[32], epk[32], hkey[32], tx[32], rx[32]; Bytes resp;
         uint32_t txSeq = 0, rxTop = 0; uint64_t window = 0; int64_t born = 0, heard = 0, initAt = 0;
         std::vector<Path> paths; int cur = -1; int switches = 0;
         std::deque<Rel> out; uint16_t relOut = 0, relIn = 0; std::map<uint16_t, Bytes> early; bool ackDue = false; int64_t ackAt = 0;
         uint64_t in = 0, outB = 0; int64_t lossAt = 0; uint16_t dataOut = 0, dataTop = 0, lossTop = 0; uint32_t lossGot = 0; bool dataAny = false; float loss = 0;
-        uint64_t room = 0, nonce = 0; std::string game; std::vector<Addr> relays; size_t relayAt = 0; int64_t joinAt = 0, joinedAt = 0, hereAt = 0; int heres = 0; bool outside = false; int offers = 0; Addr knock; std::string joinWhy; uint32_t unrelSeen = 0;
+        uint64_t room = 0, nonce = 0; std::string game; std::vector<Addr> relays; size_t relayAt = 0; int64_t joinAt = 0, joinedAt = 0, hereAt = 0; int heres = 0; bool outside = false; int offers = 0; Addr knock; std::string joinWhy; Addr code; uint32_t unrelSeen = 0;
     };
     void on(const Addr& from, const Bytes& b);
     void onPeer(const Addr& from, Path via, const uint8_t* p, size_t n);
@@ -106,6 +107,7 @@ private:
     void addDirect(Conn& c, const Addr& a);
     bool still(int peer, uint32_t mine) const { auto i = conns_.find(peer); return i != conns_.end() && i->second.mine == mine && !i->second.closing; }      // after a callback: is it the same connection?
     void hint(const Addr& a);
+    bool up(const Addr& a) { RelayState* r = relay(a); return r && r->i.up; }
     RelayState* relay(const Addr& a) { auto i = relays_.find(a); return i == relays_.end() ? nullptr : &i->second; }
     void hello(RelayState& r);
     Writer asked(uint8_t type, const RelayState& r) const { Writer w = packet(type); w.u64(r.cookie); return w; }
@@ -121,7 +123,7 @@ private:
     int64_t shout_ = 0; uint64_t shoutNonce_ = 0;
     std::string browse_;
     struct Seen { RoomInfo r; std::map<Addr, std::pair<int, int64_t>> by; };
-    std::map<uint64_t, Seen> rooms_; std::map<Addr, int64_t> deaf_;
+    std::map<uint64_t, Seen> rooms_; std::map<uint32_t, std::pair<int64_t, int>> deaf_;      // addresses whose hints didn't answer: until when, how many
     std::optional<RoomAd> ad_;
     std::map<int, Conn> conns_; int nextPeer_ = 1;
     std::map<std::pair<Addr, uint32_t>, std::vector<Addr>> cands_;

@@ -77,13 +77,23 @@ Anyone can run one. It needs a UDP port the internet can reach (47700), and no a
 
 A relay limits rooms, links and bandwidth, in all and per address, can be kept to certain hosts or games, and
 answers strangers with no more bytes than they sent, so it can't be turned on somebody else. Players and hosts
-send their game only to an address that has proven it receives there.
+send their game only to an address that has proven it receives there. Only relays that have answered are remembered.
+
+What to know:
+
+- Players who connect directly see each other's internet address, and a relay sees everyone's. Addresses inside a
+  home are shown only to players in that home.
+- A relay can lie about a room in its list (name, players) or leave it out. It can't take the room's place: the
+  player checks the host's key.
+- A code names one relay. If that one is silent, the player asks the others it knows. A code from a relay that only
+  the host's home can reach says so (`homeCode` in the lobby).
+- The host lets go of a player who connects and sends nothing for ten seconds: say hello first.
 
 ## Testing
 
 - `sdk/test/rt.sh`: a pretend internet (`rt_sim.h`) with home routers, strict ones, loss, dying and lying
   relays; then `rt_attack.cpp`: attacks that worked once (crashing a host, aiming a game at a stranger, one
-  person filling a relay, crooked and stalling relays). A new one belongs there with its fix. `SAN=address,undefined` or `SAN=thread` for sanitizers. Test your own game on it too:
+  person filling a relay or a match, crooked and stalling relays, false adverts); and `rt_discovery.cpp`. A new one belongs there with its fix. `SAN=address,undefined` or `SAN=thread` for sanitizers. Test your own game on it too:
   `games/ohmageddon/core/test/play_test.cpp`.
 - `<GAME>_RELAYS=host:port,…` adds relays; `<GAME>_NO_DISCOVERY=1` turns discovery off.
 

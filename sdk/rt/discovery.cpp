@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstdio>
 #include <fstream>
+#include <random>
 
 using nlohmann::json;
 namespace gk::rt {
@@ -44,17 +45,28 @@ Discovery::~Discovery() { stop_ = true; cv_.notify_all(); if (t_.joinable()) t_.
 void Discovery::advertise(const Addr& at) { { std::lock_guard<std::mutex> l(m_); want_ = at; } cv_.notify_all(); }
 DiscoveryStatus Discovery::status() const { std::lock_guard<std::mutex> l(m_); DiscoveryStatus s = st_; s.found = (int)seen_.size(); return s; }
 std::vector<Addr> Discovery::relays() const {
-    std::lock_guard<std::mutex> l(m_); std::vector<std::pair<int64_t, Addr>> v; for (auto& [a, t] : seen_) v.push_back({-t, a}); std::sort(v.begin(), v.end());
+    std::lock_guard<std::mutex> l(m_); std::vector<std::pair<int64_t, Addr>> v; static thread_local std::minstd_rand any{std::random_device{}()};
+    for (auto& [a, t] : seen_) v.push_back({good_.count(a) ? -t : 1 + (int64_t)any(), a});
+    std::sort(v.begin(), v.end());      // the unproven ones in turn: false adverts can't stand in front of a real one for long
     std::vector<Addr> o; for (auto& x : v) if (o.size() < 32) o.push_back(x.second); return o;
+}
+void Discovery::answered(const Addr& a) { std::lock_guard<std::mutex> l(m_); if (seen_.count(a) && good_.insert(a).second) dirty_ = true; }
+// Anybody can advertise anything, so what hasn't answered yet gives way to what's new.
+bool Discovery::take(const Addr& a, int64_t t) {
+    if (!seen_.count(a)) {
+        int same = 0; for (auto& [x, y] : seen_) same += x.ip == a.ip && !good_.count(x); if (same >= 4) return false;
+        if (seen_.size() >= 64) { auto old = seen_.end(); for (auto i = seen_.begin(); i != seen_.end(); ++i) if (!good_.count(i->first) && (old == seen_.end() || i->second < old->second)) old = i; if (old == seen_.end()) return false; seen_.erase(old); }
+    }
+    seen_[a] = t; return true;
 }
 void Discovery::load() {
     if (c_.cacheFile.empty()) return;
     std::ifstream f(c_.cacheFile); json j = json::parse(std::string(std::istreambuf_iterator<char>(f), {}), nullptr, false); if (!j.is_object()) return;
-    const int64_t now = wallMs(); for (auto& [k, t] : j.items()) { Addr a; if (t.is_number_integer() && now - t.get<int64_t>() < kForgetMs && decode(k, a) && seen_.size() < 64) seen_[a] = t.get<int64_t>(); }
+    const int64_t now = wallMs(); for (auto& [k, t] : j.items()) { Addr a; if (t.is_number_integer() && now - t.get<int64_t>() < kForgetMs && decode(k, a) && take(a, t.get<int64_t>())) good_.insert(a); }
 }
 void Discovery::save() {
     if (c_.cacheFile.empty()) return;
-    json j = json::object(); { std::lock_guard<std::mutex> l(m_); for (auto& [a, t] : seen_) j[encode(a)] = t; }
+    json j = json::object(); { std::lock_guard<std::mutex> l(m_); dirty_ = false; for (auto& [a, t] : seen_) if (good_.count(a)) j[encode(a)] = t; }
     static std::mutex one; std::lock_guard<std::mutex> only(one); const std::string t = c_.cacheFile + ".new"; { std::ofstream f(t); f << j.dump(); if (!f.flush()) return; } std::rename(t.c_str(), c_.cacheFile.c_str());
 }
 
@@ -85,9 +97,8 @@ bool Discovery::bringUp() {
 int Discovery::look() {
     std::string why; const json v = call("discoLookup", {c_.service, ""}, 25000, &why); int hits = 0;
     if (v.is_array()) for (const auto& rec : v) if (rec.is_object() && rec.contains("services") && rec["services"].is_array())
-        for (const auto& s : rec["services"]) { Addr a; if (s.is_object() && s.value("id", std::string()) == c_.service && s.contains("data") && s["data"].is_string() && decode(b64d(s["data"].get<std::string>()), a)) { std::lock_guard<std::mutex> l(m_); if (seen_.size() < 64 || seen_.count(a)) { seen_[a] = wallMs(); hits++; } } }
-    { std::lock_guard<std::mutex> l(m_); st_.lookups++; if (hits) { st_.hits++; st_.lastHitMs = wallMs(); } st_.error = v.is_null() ? "lookup: " + why : ""; for (auto i = seen_.begin(); i != seen_.end();) i = wallMs() - i->second > kForgetMs ? seen_.erase(i) : std::next(i); if (hits) hits_++; }
-    if (hits) save();
+        for (const auto& s : rec["services"]) { Addr a; if (s.is_object() && s.value("id", std::string()) == c_.service && s.contains("data") && s["data"].is_string() && decode(b64d(s["data"].get<std::string>()), a)) { std::lock_guard<std::mutex> l(m_); if (take(a, wallMs())) hits++; } }
+    { std::lock_guard<std::mutex> l(m_); st_.lookups++; if (hits) { st_.hits++; st_.lastHitMs = wallMs(); } st_.error = v.is_null() ? "lookup: " + why : ""; for (auto i = seen_.begin(); i != seen_.end();) { if (wallMs() - i->second > kForgetMs) { good_.erase(i->first); i = seen_.erase(i); } else ++i; } if (hits) hits_++; }
     return hits;
 }
 
@@ -109,6 +120,7 @@ void Discovery::run() {
             const int hits = look();
             empty = hits ? 0 : empty + 1; next = wallMs() + (hits ? c_.everyMs * 6 : empty < 8 ? 1000 : c_.everyMs);
         }
+        bool d; { std::lock_guard<std::mutex> l(m_); d = dirty_; } if (d) save();
         nap(500);
     }
     if (have_.ok()) call("discoStopAdvertising", {c_.service}, 4000);

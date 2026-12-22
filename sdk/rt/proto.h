@@ -35,6 +35,7 @@ enum : uint8_t { kRelayAllowlist = 1 };
 inline Writer packet(uint8_t type) { Writer w; w.u8('G').u8('K').u8(type); return w; }
 inline uint8_t typeOf(const Bytes& b) { return b.size() >= 3 && b[0] == 'G' && b[1] == 'K' ? b[2] : 0; }
 
+constexpr char kAdSig[] = "gk-rt-ad-1";      // signed in front of a host's ad, so the signature means nothing else
 constexpr size_t kGameMax = 24, kNameMax = 32, kInfoMax = 40;
 
 // A room is its host's key and the game: nobody else can hold its id, and a player checks the key a
