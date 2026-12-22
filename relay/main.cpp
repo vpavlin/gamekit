@@ -52,9 +52,9 @@ int main(int argc, char** argv) {
             if (good && now - good > 300000 && told.ok()) { good = 0; told = {}; d->advertise({}); std::printf("not reachable any more: no longer advertised\n"); }
         }
         if (now - shown > (find ? 2000 : 30000)) {
-            shown = now; const RelayStats s = relay.stats(); const DiscoveryStatus q = d ? d->status() : DiscoveryStatus(); char b[400];
+            shown = now; const RelayStats s = relay.stats(); const DiscoveryStatus q = d ? d->status() : DiscoveryStatus(); char b[480];
             if (find) { std::snprintf(b, sizeof b, "discovery %s, %lld lookups, %d found%s%s", q.state.c_str(), (long long)q.lookups, q.found, q.error.empty() ? "" : ", ", q.error.c_str()); if (b != last) { std::printf("[%3lld s] %s\n", (long long)(now - t0) / 1000, b); last = b; } int up = 0; for (auto& r : n.relays()) up += r.up; if (up && q.found && now - t0 > 4000) { for (auto& r : n.relays()) std::printf("  %-22s %-28s %s %d ms, %d rooms, %d links\n", r.at.str().c_str(), r.name.c_str(), r.up ? "up" : "no answer", r.rtt, r.rooms, r.links); break; } }
-            else { std::snprintf(b, sizeof b, "%d rooms, %d players through us, %.1f MB carried, %llu packets dropped; discovery %s, advertised %s%s%s", s.rooms, s.links, (double)s.bytes / 1e6, (unsigned long long)s.dropped, q.state.c_str(), q.advertised ? "yes" : "no", q.error.empty() ? "" : ": ", q.error.c_str()); if (b != last) { std::printf("%s\n", b); last = b; } }
+            else { std::snprintf(b, sizeof b, "%d rooms, %d players through us, %.1f MB carried, %llu packets dropped; player-minutes: %llu through us, %llu straight; discovery %s, advertised %s%s%s", s.rooms, s.links, (double)s.bytes / 1e6, (unsigned long long)s.dropped, (unsigned long long)s.carried, (unsigned long long)s.direct, q.state.c_str(), q.advertised ? "yes" : "no", q.error.empty() ? "" : ": ", q.error.c_str()); if (b != last) { std::printf("%s\n", b); last = b; } }
         }
     }
     if (!find) std::printf("stopping\n");

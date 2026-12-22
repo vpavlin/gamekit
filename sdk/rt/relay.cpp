@@ -80,6 +80,8 @@ void Relay::poll(int64_t now) {
     if (now - sweep_ < 500) return;
     sweep_ = now; for (auto it = work_.begin(); it != work_.end();) it = now - it->second.first > 1000 ? work_.erase(it) : std::next(it);
     for (auto it = sent_.begin(); it != sent_.end();) it = now - it->second.refill > 5000 ? sent_.erase(it) : std::next(it);
+    if (!minute_) minute_ = now;
+    if (now - minute_ >= 60000) { for (auto& [id, l] : links_) { if (l.met && l.minute > 100000) st_.carried++; else if (l.met && l.minute) st_.direct++; l.minute = 0; } minute_ = now; }
     std::vector<uint64_t> old; for (auto& [id, r] : rooms_) if (now - r.seen > kRoomMs) old.push_back(id);
     for (uint64_t id : old) dropRoom(id);
     for (auto it = links_.begin(); it != links_.end();) {
@@ -97,7 +99,7 @@ void Relay::on(const Addr& from, const Bytes& b, int64_t now) {
         if (it == links_.end() || (it->second.a.at != from && it->second.b.at != from)) { if (b.size() >= 8) send(from, packet(kGone).u32(id)); return; }
         Link& l = it->second; const bool up = l.a.at == from; End& me = up ? l.a : l.b;
         if (!spend(me, b.size(), now)) { st_.dropped++; return; }
-        l.seen = now; l.met |= !up; st_.packets++; st_.bytes += b.size(); w_.send(up ? l.b.at : l.a.at, b.data(), b.size()); return;
+        l.seen = now; l.met |= !up; l.minute += b.size(); st_.packets++; st_.bytes += b.size(); w_.send(up ? l.b.at : l.a.at, b.data(), b.size()); return;
     }
     if (t == kProbe) { const uint64_t n = r.u64(); if (r.ok) probed_ = n; return; }
     if (t == kHello) { if (b.size() < 96) return; r.u64(); const uint64_t n = r.u64(); hello(from, n, now); return; }
