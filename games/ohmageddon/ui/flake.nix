@@ -3,7 +3,7 @@
 
   inputs = {
     logos-module-builder.url = "github:logos-co/logos-module-builder/0.3.1";
-    ohmageddon_core.url = "github:vpavlin/gamekit/4b699fea7b484feba683d1a27aef115228003034?dir=games/ohmageddon/core";
+    ohmageddon_core.url = "github:vpavlin/gamekit/5075709fc02d86a6c48f45ac037322f7a92555b7?dir=games/ohmageddon/core";
     ohmageddon_core.inputs.logos-module-builder.follows = "logos-module-builder";
   };
 

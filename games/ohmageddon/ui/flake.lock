@@ -16557,18 +16557,18 @@
       },
       "locked": {
         "dir": "games/ohmageddon/core",
-        "lastModified": 1797940468,
-        "narHash": "sha256-+fKzB3AjnPCGbmR6ZlRIUL5c/ax2WsSWf0dpwbXowvw=",
+        "lastModified": 1797942322,
+        "narHash": "sha256-833U4dGwUo3hkCjezHrgZLwDzSKTpUBLe3/YhYLZF8I=",
         "owner": "vpavlin",
         "repo": "gamekit",
-        "rev": "4b699fea7b484feba683d1a27aef115228003034",
+        "rev": "5075709fc02d86a6c48f45ac037322f7a92555b7",
         "type": "github"
       },
       "original": {
         "dir": "games/ohmageddon/core",
         "owner": "vpavlin",
         "repo": "gamekit",
-        "rev": "4b699fea7b484feba683d1a27aef115228003034",
+        "rev": "5075709fc02d86a6c48f45ac037322f7a92555b7",
         "type": "github"
       }
     },
