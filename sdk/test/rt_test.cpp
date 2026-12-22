@@ -120,6 +120,12 @@ static void homeCodes() {     // a code whose relay is in the host's house, type
     b.closed.clear(); b.n->addRelay(A("5.5.5.5:47700")); a.n->addRelay(A("5.5.5.5:47700")); w.run(2000); CHECK(!Node::homeCode(a.n->code()), "still a home code"); b.n->joinCode(code, "toy"); CHECK(w.until(6000, [&] { return b.open.count(0) > 0; }), "the other relay isn't asked");
 }
 
+static void minutes() {      // a relay counts how much it was needed: one player goes straight, one can't
+    World w; w.relay("5.5.5.5:47700"); Player a(w.net.box("8.8.8.1:5000"), 1), b(w.net.box("8.8.8.2:5000"), 2), c(w.net.box("8.8.8.3:5000"), 3); w.ps = {&a, &b, &c}; for (auto* q : w.ps) q->n->addRelay(A("5.5.5.5:47700"));
+    a.n->host(ad()); c.n->only("relay"); for (auto* q : {&b, &c}) q->n->browse("toy"); w.run(1000); for (auto* q : {&b, &c}) if (!q->n->rooms().empty()) q->n->join(q->n->rooms()[0]); w.run(1000); for (auto* q : {&b, &c}) q->n->send(0, Bytes(3), true); int k = 0;
+    w.run(185000, [&] { if (k++ % 6 == 0) for (int p = 1; p <= 2; p++) a.n->send(p, Bytes(200), false); }); const RelayStats s = w.relays[0].second->stats(); CHECK(s.carried == 3 && s.direct == 3, "minutes: %d through the relay, %d straight", (int)s.carried, (int)s.direct);
+}
+
 static void codesAndLimits() {
     World w; RelayConfig cfg; cfg.maxRooms = 2; w.relay("5.5.5.5:47700", cfg); std::vector<std::unique_ptr<Player>> v; for (int i = 0; i < 4; i++) { v.push_back(std::make_unique<Player>(w.net.box(("8.8.8." + std::to_string(i + 1) + ":5000").c_str()), (uint8_t)(i + 1))); w.ps.push_back(v.back().get()); v.back()->n->addRelay(A("5.5.5.5:47700")); }
     v[0]->n->host(ad("quiet one", true)); v[3]->n->browse("toy"); w.run(3000); CHECK(v[3]->n->rooms().empty(), "a private room is listed"); const std::string code = v[0]->n->code(); CHECK(code.size() == 29, "code '%s'", code.c_str());
@@ -159,6 +165,6 @@ static void text() { CHECK(cleanText("  A\xE2\x80\xAE" "da\x01 \xF0\x9F\x8E\xAE\
 int main() {
     pair("both on the open internet", Nat::None, Nat::None, true); pair("host open, player at home", Nat::None, Nat::Cone, true); pair("both at home", Nat::Cone, Nat::Cone, true);
     pair("host open, player on a strict NAT", Nat::None, Nat::Symmetric, true); pair("strict NAT at both ends", Nat::Symmetric, Nat::Symmetric, false); pair("home and strict NAT", Nat::Cone, Nat::Symmetric, false); pair("both at home, 5% loss", Nat::Cone, Nat::Cone, true, 0.05); pair("strict at both ends, 5% loss", Nat::Symmetric, Nat::Symmetric, false, 0.05);
-    lan(); houseRelay(); ownRelay(); gossip(); failover(); reliable(); trust(); homeCodes(); codesAndLimits(); many(); hostile(); text();
+    lan(); houseRelay(); ownRelay(); gossip(); failover(); reliable(); trust(); homeCodes(); minutes(); codesAndLimits(); many(); hostile(); text();
     printf(fails ? "FAILED (%d of %d checks)\n" : "ok (%d failures, %d checks)\n", fails, checks); return fails ? 1 : 0;
 }
