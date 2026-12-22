@@ -40,7 +40,7 @@ bool Discovery::decode(const std::string& d, Addr& a) {
 }
 
 Discovery::Discovery(Call call, Config c) : call_(std::move(call)), c_(std::move(c)) { load(); st_.state = "starting"; t_ = std::thread([this] { run(); }); }
-Discovery::~Discovery() { stop_ = true; cv_.notify_all(); if (t_.joinable()) t_.join(); }
+Discovery::~Discovery() { stop_ = true; cv_.notify_all(); if (t_.joinable()) t_.join(); for (auto& t : more_) t.join(); }
 void Discovery::advertise(const Addr& at) { { std::lock_guard<std::mutex> l(m_); want_ = at; } cv_.notify_all(); }
 DiscoveryStatus Discovery::status() const { std::lock_guard<std::mutex> l(m_); DiscoveryStatus s = st_; s.found = (int)seen_.size(); return s; }
 std::vector<Addr> Discovery::relays() const {
@@ -55,7 +55,7 @@ void Discovery::load() {
 void Discovery::save() {
     if (c_.cacheFile.empty()) return;
     json j = json::object(); { std::lock_guard<std::mutex> l(m_); for (auto& [a, t] : seen_) j[encode(a)] = t; }
-    const std::string t = c_.cacheFile + ".new"; { std::ofstream f(t); f << j.dump(); if (!f.flush()) return; } std::rename(t.c_str(), c_.cacheFile.c_str());
+    static std::mutex one; std::lock_guard<std::mutex> only(one); const std::string t = c_.cacheFile + ".new"; { std::ofstream f(t); f << j.dump(); if (!f.flush()) return; } std::rename(t.c_str(), c_.cacheFile.c_str());
 }
 
 json Discovery::call(const char* m, const json& a, int ms, std::string* why) {
@@ -82,10 +82,21 @@ bool Discovery::bringUp() {
     return true;
 }
 
+int Discovery::look() {
+    std::string why; const json v = call("discoLookup", {c_.service, ""}, 25000, &why); int hits = 0;
+    if (v.is_array()) for (const auto& rec : v) if (rec.is_object() && rec.contains("services") && rec["services"].is_array())
+        for (const auto& s : rec["services"]) { Addr a; if (s.is_object() && s.value("id", std::string()) == c_.service && s.contains("data") && s["data"].is_string() && decode(b64d(s["data"].get<std::string>()), a)) { std::lock_guard<std::mutex> l(m_); if (seen_.size() < 64 || seen_.count(a)) { seen_[a] = wallMs(); hits++; } } }
+    { std::lock_guard<std::mutex> l(m_); st_.lookups++; if (hits) { st_.hits++; st_.lastHitMs = wallMs(); } st_.error = v.is_null() ? "lookup: " + why : ""; for (auto i = seen_.begin(); i != seen_.end();) i = wallMs() - i->second > kForgetMs ? seen_.erase(i) : std::next(i); if (hits) hits_++; }
+    if (hits) save();
+    return hits;
+}
+
 void Discovery::run() {
     auto nap = [this](int ms) { std::unique_lock<std::mutex> l(m_); cv_.wait_for(l, std::chrono::milliseconds(ms), [this] { return stop_ || !(want_ == have_); }); };
     int tries = 0; while (!stop_ && !bringUp()) { std::unique_lock<std::mutex> l(m_); cv_.wait_for(l, std::chrono::seconds(std::min(60, 3 << std::min(tries++, 4))), [this] { return (bool)stop_; }); }
     int64_t next = 0; int empty = 0;
+    // Each lookup asks a few peers at random along the way, so several at once find a rare service sooner.
+    for (int i = 1; i < c_.atOnce; i++) more_.emplace_back([this, i] { std::unique_lock<std::mutex> l(m_); cv_.wait_for(l, std::chrono::seconds(6 * i), [this] { return (bool)stop_; }); while (!stop_ && !hits_ && st_.lookups < 40) { l.unlock(); look(); l.lock(); cv_.wait_for(l, std::chrono::seconds(1), [this] { return (bool)stop_; }); } });
     while (!stop_) {
         Addr want; { std::lock_guard<std::mutex> l(m_); want = want_; }
         if (!(want == have_)) {
@@ -95,12 +106,8 @@ void Discovery::run() {
             have_ = want;
         }
         if (wallMs() >= next && !stop_) {
-            std::string why; const json v = call("discoLookup", {c_.service, ""}, 25000, &why); int hits = 0;
-            if (v.is_array()) for (const auto& rec : v) if (rec.is_object() && rec.contains("services") && rec["services"].is_array())
-                for (const auto& s : rec["services"]) { Addr a; if (s.is_object() && s.value("id", std::string()) == c_.service && s.contains("data") && s["data"].is_string() && decode(b64d(s["data"].get<std::string>()), a)) { std::lock_guard<std::mutex> l(m_); if (seen_.size() < 64 || seen_.count(a)) { seen_[a] = wallMs(); hits++; } } }
-            { std::lock_guard<std::mutex> l(m_); st_.lookups++; if (hits) { st_.hits++; st_.lastHitMs = wallMs(); } st_.error = v.is_null() ? "lookup: " + why : ""; for (auto i = seen_.begin(); i != seen_.end();) i = wallMs() - i->second > kForgetMs ? seen_.erase(i) : std::next(i); }
-            if (hits) save();
-            empty = hits ? 0 : empty + 1; next = wallMs() + (hits ? c_.everyMs * 3 : empty < 6 ? c_.everyMs / 4 : c_.everyMs);
+            const int hits = look();
+            empty = hits ? 0 : empty + 1; next = wallMs() + (hits ? c_.everyMs * 6 : empty < 8 ? 1000 : c_.everyMs);
         }
         nap(500);
     }

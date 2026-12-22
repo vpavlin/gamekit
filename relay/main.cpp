@@ -44,7 +44,7 @@ int main(int argc, char** argv) {
     Addr told; uint64_t probe = 0; int64_t asked = 0, good = 0, shown = 0; std::string last; const int64_t t0 = steadyNow();
     if (said.ok() && d) { d->advertise(said); told = said; std::printf("advertising %s\n", said.str().c_str()); }
     while (!quit) {
-        w->wait(100); const int64_t now = steadyNow(); n.poll(now); if (d) for (auto& a : d->relays()) n.addRelay(a);
+        w->wait(100); const int64_t now = steadyNow(); n.poll(now); relay.others(n.publicRelays()); if (d) for (auto& a : d->relays()) n.addRelay(a);
         if (!said.ok() && !find && d) {
             if (probe && relay.probed() == probe) { good = now; probe = 0; const Addr at{n.outside().ip, (uint16_t)port}; if (at.ok() && at != told) { told = at; d->advertise(at); std::printf("reachable from outside: advertising %s\n", at.str().c_str()); } }
             if (now - asked > (good ? 60000 : 5000)) { asked = now; probe = (uint64_t)now << 20 | (uint64_t)(uintptr_t)&probe % 1000; if (!n.check((uint16_t)port, probe)) probe = 0; }

@@ -7,7 +7,7 @@ namespace gk::rt {
 namespace {
 constexpr int64_t kLostMs = 8000, kDirectQuietMs = 700, kRelayQuietMs = 1500;
 constexpr size_t kOverhead = 11 + 16, kPlainMax = kMaxPacket - 7 - kOverhead;      // a relay adds 7
-enum : uint8_t { fData = 1, fRel, fAck, fPing, fPong, fClose };
+enum : uint8_t { fData = 1, fRel, fAck, fPing, fPong, fClose, fHere };
 void nonce12(uint8_t n[12], uint32_t seq, uint8_t what) { std::memset(n, 0, 12); std::memcpy(n, &seq, 4); n[11] = what; }
 const char* kB32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 uint8_t check8(const uint8_t* p, size_t n) { uint8_t o[16]; crypto_generichash(o, 16, p, n, nullptr, 0); return o[0]; }      // a typo in a code
@@ -35,6 +35,8 @@ std::vector<RelayInfo> Node::relays() const {
     std::vector<RelayInfo> v; for (auto& [a, r] : relays_) v.push_back(r.i);
     std::sort(v.begin(), v.end(), [](const RelayInfo& x, const RelayInfo& y) { return x.up != y.up ? x.up : x.rtt < y.rtt; }); return v;
 }
+
+std::vector<Addr> Node::publicRelays() const { std::vector<Addr> v; for (auto& [a, r] : relays_) if (r.i.up && !a.isPrivate()) v.push_back(a); return v; }
 
 void Node::browse(const std::string& game) { if (game != browse_) rooms_.clear(); browse_ = game; for (auto& [a, r] : relays_) r.listed = r.listOk = 0; }
 
@@ -175,6 +177,7 @@ void Node::on(const Addr& from, const Bytes& b) {
         if (page + 1 < pages && page < 8) { Writer w = asked(kList, *s); w.u64(listNonce_).str(browse_, kGameMax).u8((uint8_t)(page + 1)); pad(w, 1000); to(from, w); }
         return;
     }
+    if (t == kOthersOk) { const uint64_t n = r.u64(); const int k = r.u8(); if (!r.ok || n != othersNonce_) return; for (int i = 0; i < k && i < 24; i++) { const Addr a = r.addr(); if (r.ok && a.ok() && !a.isPrivate() && a.ip >> 28 < 14 && relays_.size() < 40 && !relays_.count(a)) { auto& q = relays_[a]; q.i.at = a; q.answered = 0; q.tries = 2; q.told = now_; } } return; }
     if (t == kHostOk) { r.u64(); r.addr(); const uint8_t st = r.u8(); if (!r.ok || !ad_) return; if (st == kOk) { s->hostOk = now_; s->i.refused.clear(); } else { s->hostOk = 0; s->i.refused = st == kFull ? "full" : "only for listed games and hosts"; } return; }
     if (t == kJoinOk) {
         const uint64_t n = r.u64(); const uint8_t st = r.u8(); auto it = conns_.find(0); if (it == conns_.end() || it->second.nonce != n || !r.ok) return; Conn& c = it->second;
@@ -274,6 +277,9 @@ void Node::frames(Conn& c, Path& via, Reader r) {
             for (auto it = c.out.begin(); it != c.out.end();) { const int16_t d = (int16_t)(it->id - next); const bool got = d < 0 || (d >= 1 && d <= 32 && (mask >> (d - 1) & 1)); it = got ? c.out.erase(it) : it + 1; }
         } else if (f == fPing) { const uint32_t t = r.u32(); if (!r.ok) return; Writer w; w.u8(fPong).u32(t); sealed(c, via, w.b); if (!via.relay && !via.valid && now_ - via.pinged > 30) via.pinged = 0; }
         else if (f == fPong) { const uint32_t t = r.u32(); if (!r.ok) return; const int rtt = (int)((uint32_t)now_ - t); if (rtt >= 0 && rtt < 5000) { via.rtt = via.rtt < 0 ? rtt : (via.rtt * 3 + rtt + 2) / 4; via.valid = true; } }
+        else if (f == fHere) {      // where the player can be reached, from themselves: one address outside, and those at home
+            const int k = r.u8(); int out = 0; for (int i = 0; i < k && i < 6; i++) { const Addr a = r.addr(); if (r.ok && c.host && (a.isPrivate() || out++ == 0)) addDirect(c, a); }
+        }
         else if (f == fClose) { c.closing = true; c.why = cleanText(r.str(80), 80); return; }
         else return;
     }
@@ -322,6 +328,11 @@ void Node::tick(Conn& c) {
         if (p.pinged && now_ - p.pinged < every) continue;
         p.pinged = now_; Writer w; w.u8(fPing).u32((uint32_t)now_); sealed(c, p, w.b);
     }
+    if (!c.host && now_ - c.hereAt >= 700 && (c.cur < 0 || c.paths[(size_t)c.cur].relay) && now_ - c.born < 15000) {      // the relay told the host once; that packet may be lost
+        c.hereAt = now_; std::vector<Addr> v; for (auto& p : c.paths) if (p.relay) if (RelayState* r = relay(p.at)) if (r->i.you.ok()) { v.push_back(r->i.you); break; }
+        for (auto& a : w_.locals()) if (a.isPrivate() && v.size() < 5) v.push_back(a);
+        Writer w; w.u8(fHere).u8((uint8_t)v.size()); for (auto& a : v) w.addr(a); const int q = best(c); if (q >= 0) sealed(c, c.paths[(size_t)q], w.b);
+    }
     const int b = best(c); if (b != c.cur) { if (c.cur >= 0) c.switches++; c.cur = b; }
     if (b < 0) return;
     const int rtt = std::max(20, c.paths[(size_t)b].rtt); const int64_t again = std::min(1000, rtt + rtt / 4 + 30);
@@ -362,7 +373,11 @@ void Node::poll(int64_t now) {
             if (!r.asked || now - r.asked >= every) hello(r);
         }
         if (now - shout_ >= 3000 || !shout_) { shout_ = now; shoutNonce_ = (uint64_t)randombytes_random() << 32 | randombytes_random(); Writer w = packet(kHello); w.u64(0).u64(shoutNonce_); pad(w, 96); to(Addr{0xFFFFFFFFu, kRelayPort}, w); }      // a relay in this house
-        for (auto it = relays_.begin(); it != relays_.end();) it = !it->second.kept && !it->second.i.up && now - it->second.answered > 30000 ? relays_.erase(it) : std::next(it);
+        for (auto it = relays_.begin(); it != relays_.end();) it = !it->second.kept && !it->second.i.up && now - std::max(it->second.answered, it->second.told) > 30000 ? relays_.erase(it) : std::next(it);
+    }
+    if (active) {      // a relay knows of others: ask, now and then
+        if (!othersNonce_) othersNonce_ = (uint64_t)randombytes_random() << 32 | randombytes_random();
+        for (RelayState* r : near(4)) if (!r->told || now - r->told > 60000) { r->told = now; Writer w = asked(kOthers, *r); w.u64(othersNonce_); pad(w, 200); to(r->i.at, w); }
     }
     if (!browse_.empty()) {
         if (!listNonce_) listNonce_ = (uint64_t)randombytes_random() << 32 | randombytes_random();

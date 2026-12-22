@@ -30,6 +30,7 @@ public:
         std::string cacheFile;           // "" = none
         std::string listen = "/ip4/0.0.0.0/tcp/0";
         int everyMs = 20000;
+        int atOnce = 3;                  // overlapping lookups while nothing is found (one takes half a minute)
     };
     static std::vector<std::string> defaultBootstrap();      // "<multiaddr>/p2p/<peer id>"
 
@@ -44,12 +45,12 @@ public:
 private:
     void run();
     bool bringUp();
-    void load(); void save();
+    void load(); void save(); int look();
     nlohmann::json call(const char* m, const nlohmann::json& a, int ms, std::string* why = nullptr);
     Call call_; Config c_;
     mutable std::mutex m_; std::condition_variable cv_; std::atomic<bool> stop_{false};
     std::map<Addr, int64_t> seen_; Addr want_, have_; DiscoveryStatus st_;
-    std::thread t_;
+    std::thread t_; std::vector<std::thread> more_; std::atomic<int> hits_{0};
 };
 
 }

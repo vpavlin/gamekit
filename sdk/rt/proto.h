@@ -21,6 +21,8 @@ enum : uint8_t {
     kBye,           // cookie8 what1 (0 link, 1 room) id8
     kCheck,         // cookie8 nonce8 port2                 -> kProbe to that port, from a new port
     kProbe,         // nonce8
+    kOthers,        // cookie8 nonce8, padded to 200     -> kOthersOk
+    kOthersOk,      // nonce8 n1 n x addr: other relays that answered this one lately (a hint, like an advert)
     // player <-> player, straight or as kData's payload
     kInit = 32,     // cid4 eph32, padded to 96
     kResp,          // cid4 sid4 eph32 tag16

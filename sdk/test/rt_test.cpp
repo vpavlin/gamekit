@@ -65,6 +65,10 @@ static void ownRelay() {      // hosting and running a relay on one machine the 
     a.n->host(ad()); w.run(2000); uint64_t id; Addr at; CHECK(Node::readCode(a.n->code(), id, at) && !at.isPrivate(), "a code names our loopback: %s", at.str().c_str()); CHECK(a.n->outside() == A("8.8.8.1:5000"), "outside: %s", a.n->outside().str().c_str());
     CHECK(a.n->check(47700, 77), "nobody to ask"); w.run(300); b.n->browse("toy"); w.until(3000, [&] { return !b.n->rooms().empty(); }); if (!b.n->rooms().empty()) b.n->join(b.n->rooms()[0]); CHECK(w.until(3000, [&] { return b.n->stats(0).direct; }), "own relay: not joined");
 }
+static void gossip() {      // know one relay, hear of the other
+    World w; w.relay("5.5.5.5:47700"); w.relay("5.5.5.6:47700"); w.relays[0].second->others({A("5.5.5.6:47700"), A("192.168.0.9:47700"), A("5.5.5.9:47700")}); Player a(w.net.box("8.8.8.1:5000"), 1); w.ps = {&a}; a.n->addRelay(A("5.5.5.5:47700")); a.n->browse("toy");
+    CHECK(w.until(3000, [&] { return a.n->publicRelays().size() == 2; }), "heard of %zu relays", a.n->publicRelays().size()); for (auto& r : a.n->relays()) CHECK(!r.at.isPrivate(), "a private address passed on"); w.run(45000); CHECK(a.n->relays().size() == 2, "a dead hint stays: %zu", a.n->relays().size());
+}
 static void failover() {
     // straight, then the straight path dies: the relay takes over; then it comes back
     World w; w.relay("5.5.5.5:47700"); w.relay("5.5.5.6:47700"); Router *h = w.net.router(Nat::Cone, "6.6.6.6"), *p = w.net.router(Nat::Cone, "7.7.7.7");
@@ -146,6 +150,6 @@ static void text() { CHECK(cleanText("  A\xE2\x80\xAE" "da\x01 \xF0\x9F\x8E\xAE\
 int main() {
     pair("both on the open internet", Nat::None, Nat::None, true); pair("host open, player at home", Nat::None, Nat::Cone, true); pair("both at home", Nat::Cone, Nat::Cone, true);
     pair("host open, player on a strict NAT", Nat::None, Nat::Symmetric, true); pair("strict NAT at both ends", Nat::Symmetric, Nat::Symmetric, false); pair("home and strict NAT", Nat::Cone, Nat::Symmetric, false); pair("both at home, 5% loss", Nat::Cone, Nat::Cone, true, 0.05); pair("strict at both ends, 5% loss", Nat::Symmetric, Nat::Symmetric, false, 0.05);
-    lan(); houseRelay(); ownRelay(); failover(); reliable(); trust(); codesAndLimits(); many(); hostile(); text();
+    lan(); houseRelay(); ownRelay(); gossip(); failover(); reliable(); trust(); codesAndLimits(); many(); hostile(); text();
     printf(fails ? "FAILED (%d of %d checks)\n" : "ok (%d failures, %d checks)\n", fails, checks); return fails ? 1 : 0;
 }

@@ -84,7 +84,7 @@ void Relay::on(const Addr& from, const Bytes& b, int64_t now) {
     }
     if (t == kProbe) { const uint64_t n = r.u64(); if (r.ok) probed_ = n; return; }
     if (t == kHello) { if (b.size() < 96) return; r.u64(); const uint64_t n = r.u64(); hello(from, n, now); return; }
-    if (t != kList && t != kHost && t != kJoin && t != kBye && t != kCheck) return;
+    if (t != kList && t != kHost && t != kJoin && t != kBye && t != kCheck && t != kOthers) return;
     if (b.size() < 60) return;      // so the hello that answers a stale cookie is never bigger than the question
     const uint64_t c = r.u64(); if (!known(from, c, now)) { if (b.size() >= 96) hello(from, 0, now); return; }
     auto& wk = work_[from.ip]; if (now - wk.first > 1000) wk = {now, 0}; if (++wk.second > 60) { st_.dropped++; return; }
@@ -135,6 +135,9 @@ void Relay::on(const Addr& from, const Bytes& b, int64_t now) {
         if (what == 1) { auto it = rooms_.find(id); if (it != rooms_.end() && it->second.at == from) dropRoom(id); }
         else { auto it = links_.find((uint32_t)id); if (it != links_.end() && (it->second.a.at == from || it->second.b.at == from)) { byJoin_.erase({it->second.a.at, it->second.nonce}); links_.erase(it); } }
         return;
+    }
+    if (t == kOthers) {
+        const uint64_t nonce = r.u64(); if (!r.ok || b.size() < 200) return; Writer w = packet(kOthersOk); w.u64(nonce); uint8_t n = 0; for (auto& a : others_) if (!(a == from) && n < 24) n++; w.u8(n); for (auto& a : others_) if (!(a == from) && n) { w.addr(a); n--; } send(from, w); return;
     }
     if (t == kCheck && probe_) {      // can the internet reach that port? Only the asker's own address is ever tried.
         const uint64_t nonce = r.u64(); Addr to{from.ip, r.u16()}; if (r.ok && to.ok()) { Writer w = packet(kProbe); w.u64(nonce); probe_->send(to, w.b.data(), w.b.size()); }
