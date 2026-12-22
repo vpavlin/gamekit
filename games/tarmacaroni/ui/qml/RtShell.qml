@@ -31,6 +31,7 @@ Item {
     property string youWin: "You win the round"; property string wins: "wins the round"
     property var verb: function (m) { return "" }       // feed lines with "by" and "who": what they did
     property string alone: "is out"           // … and when nobody did it
+    property bool hidePointer: false          // a game without the mouse: no pointer over the picture
     property bool mouseLook: false            // hold the mouse and report how it moved: turned()
     property bool pictureChoice: false        // the game draws at `sharp` of full size: offer Auto, Fast, Sharp
     property bool dressesUp: false            // the game has a Christmas look: offer to switch it off (see `festive`)
@@ -200,9 +201,9 @@ Item {
         MouseArea {
             id: mouse
             anchors.fill: parent
-            hoverEnabled: root.mouseLook
+            hoverEnabled: root.mouseLook || root.hidePointer
             acceptedButtons: Qt.LeftButton | Qt.RightButton
-            cursorShape: root.mouseLook && root.handsOn ? Qt.BlankCursor : Qt.ArrowCursor
+            cursorShape: (root.mouseLook || root.hidePointer) && root.handsOn ? Qt.BlankCursor : Qt.ArrowCursor
             property real lx: -1; property real ly: -1
             onPressed: function (e) { if (root.menuOpen) return; if (!root.activeFocus) { root.forceActiveFocus(); return } root.pressed(e.button) }
             onReleased: function (e) { root.lifted(e.button) }

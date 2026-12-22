@@ -11,7 +11,7 @@ RtShell {
     keys: [["W", "go"], ["S", "brake"], ["A D", "steer"], ["Esc", "menu"]]
     help: "W A S D or the arrow keys drive · brake into a bend to slide\nchilli makes you faster, olive oil makes you slip"
     columns: ["Points", "Wins"]; youWin: "You're first this time"; wins: "leads"
-    dressesUp: true; onFestiveChanged: table.requestPaint()
+    hidePointer: true; dressesUp: true; onFestiveChanged: table.requestPaint()
     hostWith: ({ bots: root.bots }); practiceWith: ({ bots: root.bots === 0 ? 3 : root.bots + 2 })
     options: Component { RowLayout { spacing: 6; Text { text: "Bots"; color: root.cText; font.pixelSize: 14 } Repeater { model: [0, 3, 5]; RtChip { required property int modelData; text: modelData === 0 ? "None" : modelData === 3 ? "A few" : "Many"; on: root.bots === modelData; onClicked: root.bots = modelData } } Item { Layout.fillWidth: true } } }
 
@@ -28,9 +28,9 @@ RtShell {
     property int blink: 0; Timer { interval: 450; repeat: true; running: root.festive && root.mode === "playing"; onTriggered: root.blink = (root.blink + 1) % 4 }
     onTook: function (f, was) {
         if (f.track) { root.road = f.track; root.seenTrack = f.track.n; table.requestPaint(); small.requestPaint() }
-        if (!was) { cam.px = f.cars[0][1]; cam.py = f.cars[0][2] }
-        const me = f.cars[0], ahead = f.speed / 4 * 0.16      // look a little down the road
-        cam.px += (me[1] + Math.cos(me[3]) * ahead - cam.px) * 0.14; cam.py += (me[2] + Math.sin(me[3]) * ahead - cam.py) * 0.14
+        const me = f.cars[0], ahead = f.speed / 4 * 0.16      // look a little down the road, and at the table rather than past its edge
+        const tx = cam.within(me[1] + Math.cos(me[3]) * ahead, root.width, 150), ty = cam.within(me[2] + Math.sin(me[3]) * ahead, root.height, 96)
+        if (!was) { cam.px = tx; cam.py = ty } else { cam.px += (tx - cam.px) * 0.14; cam.py += (ty - cam.py) * 0.14 }
         if (was && f.lap > was.lap && f.lap > 1) { shout.text = f.lap === f.laps ? "Last lap!" : "Lap " + f.lap; shouting.restart() }
         if (was && f.done && !was.done) { shout.text = root.nth(f.place) + "!"; shouting.restart() }
         if (was && f.phase === 1 && was.phase === 0) { shout.text = "Go!"; shouting.restart() }
@@ -44,19 +44,22 @@ RtShell {
         id: cam
         property real px: 75; property real py: 48
         readonly property real u: Math.max(root.width / 66, root.height / 42)      // pixels per unit
+        function within(v, view, table) { const h = view / cam.u / 2 - 4; return h * 2 > table ? table / 2 : Math.max(h, Math.min(table - h, v)) }
         anchors.fill: parent
         Item {
             id: world
             x: cam.width / 2 - cam.px * cam.u; y: cam.height / 2 - cam.py * cam.u; scale: cam.u / table.k; transformOrigin: Item.TopLeft
             Canvas {      // painted once a track
                 id: table
-                readonly property real k: 14        // pixels per unit
-                width: 150 * k; height: 96 * k; renderTarget: Canvas.Image
+                readonly property real k: 14        // pixels per unit, here and for the cars
+                readonly property int fine: cam.u > 17 ? 2 : 1      // painted twice as fine for a big screen
+                readonly property real w: 150 * k; readonly property real h: 96 * k
+                width: w * fine; height: h * fine; scale: 1 / fine; transformOrigin: Item.TopLeft; renderTarget: Canvas.Image; onFineChanged: requestPaint()
                 function way(c, r, off) { const p = r.pts, n = p.length / 2; c.beginPath(); for (let i = 0; i <= n; i++) { const a = i % n, b = (i + 1) % n, z = (i + n - 1) % n; let dx = p[b * 2] - p[z * 2], dy = p[b * 2 + 1] - p[z * 2 + 1]; const l = Math.hypot(dx, dy); const x = (p[a * 2] - dy / l * off) * k, y = (p[a * 2 + 1] + dx / l * off) * k; if (i) c.lineTo(x, y); else c.moveTo(x, y) } }
                 onPaint: {
-                    const c = getContext("2d"); c.reset(); const r = root.road; if (!r) return; let seed = 7; const rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
-                    for (let i = 0; i < 12; i++) { c.fillStyle = ["#a9764a", "#a16f44", "#b07d50"][i % 3]; c.fillRect(0, i * height / 12, width, height / 12 + 1); c.fillStyle = "#5a3a24"; c.fillRect(0, i * height / 12, width, 2); c.fillRect((i * 5 % 9 + 1) / 10 * width, i * height / 12, 2, height / 12) }      // planks
-                    c.strokeStyle = "#22402512"; c.lineWidth = 1.5; for (let i = 0; i < 160; i++) { const x = rnd() * width, y = rnd() * height, l = 60 + rnd() * 160; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + l / 2, y + rnd() * 6 - 3, x + l, y); c.stroke() }      // grain
+                    const c = getContext("2d"); c.reset(); const r = root.road; if (!r) return; c.scale(fine, fine); let seed = 7; const rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
+                    for (let i = 0; i < 12; i++) { c.fillStyle = ["#a9764a", "#a16f44", "#b07d50"][i % 3]; c.fillRect(0, i * h / 12, w, h / 12 + 1); c.fillStyle = "#5a3a24"; c.fillRect(0, i * h / 12, w, 2); c.fillRect((i * 5 % 9 + 1) / 10 * w, i * h / 12, 2, h / 12) }      // planks
+                    c.strokeStyle = "#22402512"; c.lineWidth = 1.5; for (let i = 0; i < 160; i++) { const x = rnd() * w, y = rnd() * h, l = 60 + rnd() * 160; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + l / 2, y + rnd() * 6 - 3, x + l, y); c.stroke() }      // grain
                     // things people leave on a table, where there's room
                     const free = function (x, y, need) { for (let i = 0; i < r.pts.length; i += 6) if (Math.hypot(r.pts[i] - x, r.pts[i + 1] - y) < need + r.half + 1) return false; return true }, put = []
                     for (let i = 0; i < 4000 && put.length < 26; i++) { const s = put.length < 5 ? 6 : put.length < 10 ? 3 : 1.4, x = s + rnd() * (150 - 2 * s), y = s + rnd() * (96 - 2 * s); if (!free(x, y, s)) continue; let ok = true; for (const q of put) if (Math.hypot(q[0] - x, q[1] - y) < q[2] + s + 0.6) ok = false; if (ok) { put.push([x, y, s]); thing(c, x * k, y * k, s * k, rnd) } }
