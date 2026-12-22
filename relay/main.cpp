@@ -19,7 +19,7 @@ static const char* kUsage =
     "  --no-advertise      don't announce it through Logos service discovery\n"
     "  --max-rooms N       (200)   --max-links N (500)\n"
     "  --mbit N            total bandwidth, megabits a second (100)\n"
-    "  --link-kbit N       per player, each way (768)\n"
+    "  --link-kbit N       per player, each way (384)\n"
     "  --allow-host KEY    only rooms hosted by these keys (repeat); --allow-game ID likewise\n"
     "  --find              look for relays, print them, and leave\n"
     "  --service ID        another service id than /gamekit/relay/1 (tests)\n"

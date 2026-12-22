@@ -44,9 +44,10 @@ bool Relay::allowed(const uint8_t key[32], const std::string& game) const {
 bool Relay::spend(End& e, size_t n, int64_t now) {
     const double cap = cfg_.linkBytesPerSec / 2.0;      // half a second of burst
     e.budget = std::min(cap, e.refill ? e.budget + (double)(now - e.refill) * cfg_.linkBytesPerSec / 1000 : cap); e.refill = now;
+    End& ip = sent_[e.at.ip]; const double most = cfg_.ipBytesPerSec / 2.0; ip.budget = std::min(most, ip.refill ? ip.budget + (double)(now - ip.refill) * cfg_.ipBytesPerSec / 1000 : most); ip.refill = now;
     total_ = std::min((double)cfg_.totalBytesPerSec / 4, totalAt_ ? total_ + (double)(now - totalAt_) * (double)cfg_.totalBytesPerSec / 1000 : (double)cfg_.totalBytesPerSec / 4); totalAt_ = now;
-    if (e.budget < (double)n || total_ < (double)n) return false;
-    e.budget -= (double)n; total_ -= (double)n; return true;
+    if (e.budget < (double)n || ip.budget < (double)n || total_ < (double)n) return false;
+    e.budget -= (double)n; ip.budget -= (double)n; total_ -= (double)n; return true;
 }
 
 // Did the host mean us? Our own interfaces and our public address are ours; behind a router whose address
@@ -78,6 +79,7 @@ void Relay::poll(int64_t now) {
     for (int i = 0; i < 4096 && w_.recv(from, b); i++) on(from, b, now);
     if (now - sweep_ < 500) return;
     sweep_ = now; for (auto it = work_.begin(); it != work_.end();) it = now - it->second.first > 1000 ? work_.erase(it) : std::next(it);
+    for (auto it = sent_.begin(); it != sent_.end();) it = now - it->second.refill > 5000 ? sent_.erase(it) : std::next(it);
     std::vector<uint64_t> old; for (auto& [id, r] : rooms_) if (now - r.seen > kRoomMs) old.push_back(id);
     for (uint64_t id : old) dropRoom(id);
     for (auto it = links_.begin(); it != links_.end();) {

@@ -83,6 +83,9 @@ What to know:
 
 - Players who connect directly see each other's internet address, and a relay sees everyone's. Addresses inside a
   home are shown only to players in that home.
+- A relay can't tell what it carries: packets are sealed, and a game's name is only what an app says it is. So
+  `--allow-game` keeps out honest strangers, not dishonest ones. What holds is how little one address gets (384 kbit/s a
+  player, 2 Mbit/s in all) and `--allow-host`, which goes by the host's key.
 - A relay can lie about a room in its list (name, players) or leave it out. It can't take the room's place: the
   player checks the host's key.
 - A code names one relay. If that one is silent, the player asks the others it knows. A code from a relay that only
