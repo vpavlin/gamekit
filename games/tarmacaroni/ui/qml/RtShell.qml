@@ -33,6 +33,7 @@ Item {
     property string alone: "is out"           // … and when nobody did it
     property bool mouseLook: false            // hold the mouse and report how it moved: turned()
     property bool pictureChoice: false        // the game draws at `sharp` of full size: offer Auto, Fast, Sharp
+    property bool dressesUp: false            // the game has a Christmas look: offer to switch it off (see `festive`)
     default property alias scene: sceneBox.data          // drawn behind everything here
 
     // ---- what it hears and answers
@@ -46,6 +47,9 @@ Item {
     property var kept: ({})                   // the game's own settings: keep({…}) stores them
 
     // ---- what it can use
+    // From 1 December to 6 January, unless the player would rather not.
+    readonly property bool season: { const d = new Date(); return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6) }
+    readonly property bool festive: root.dressesUp && root.season && root.kept.festive !== false
     function tok(v, fb) { return (v === undefined || v === null) ? fb : v }
     readonly property var pal: (typeof Theme !== "undefined" && Theme.palette) ? Theme.palette : ({})
     readonly property color cBg: tok(pal.background, "#141416")
@@ -326,6 +330,7 @@ Item {
                     CodeRow { visible: !!root.lobby.match; Layout.fillWidth: true }
                     Text { text: root.help + "\nTab or X standings · T chat"; color: root.cSub; font.pixelSize: 13; lineHeight: 1.25; Layout.fillWidth: true; wrapMode: Text.Wrap }
                     Loader { Layout.fillWidth: true; sourceComponent: root.settings; visible: root.settings !== null }
+                    RtToggle { visible: root.dressesUp && root.season; name: "Christmas"; on: root.festive; onFlipped: root.keep({ festive: !root.festive }) }
                     RowLayout { visible: root.pictureChoice; spacing: 6; Text { text: "Picture"; color: root.cText; font.pixelSize: 14; Layout.preferredWidth: 110 } Repeater { model: ["Auto", "Fast", "Sharp"]; RtChip { required property string modelData; required property int index; text: modelData; on: root.quality === index; onClicked: { root.quality = index; root.pace(); root.keep({}) } } } }
                     Text { visible: root.closing; Layout.fillWidth: true; wrapMode: Text.Wrap; color: root.cText; font.pixelSize: 14; text: "Close the " + root.word + " for everyone? " + (root.humans === 1 ? "1 other player is in it." : root.humans + " other players are in it.") }
                     RowLayout {

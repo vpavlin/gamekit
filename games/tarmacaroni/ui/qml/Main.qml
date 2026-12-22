@@ -11,6 +11,7 @@ RtShell {
     keys: [["W", "go"], ["S", "brake"], ["A D", "steer"], ["Esc", "menu"]]
     help: "W A S D or the arrow keys drive · brake into a bend to slide\nchilli makes you faster, olive oil makes you slip"
     columns: ["Points", "Wins"]; youWin: "You're first this time"; wins: "leads"
+    dressesUp: true; onFestiveChanged: table.requestPaint()
     hostWith: ({ bots: root.bots }); practiceWith: ({ bots: root.bots === 0 ? 3 : root.bots + 2 })
     options: Component { RowLayout { spacing: 6; Text { text: "Bots"; color: root.cText; font.pixelSize: 14 } Repeater { model: [0, 3, 5]; RtChip { required property int modelData; text: modelData === 0 ? "None" : modelData === 3 ? "A few" : "Many"; on: root.bots === modelData; onClicked: root.bots = modelData } } Item { Layout.fillWidth: true } } }
 
@@ -22,6 +23,9 @@ RtShell {
     onReleased: root.held = 0
     onEntered: { root.seenTrack = -1; root.road = null }
     hands: function (on) { return { b: on ? root.held : 0, track: root.seenTrack } }
+    // fairy lights on the macaroni: where, and which of four colours
+    readonly property var lights: { const r = root.road, o = []; if (!r || !root.festive) return o; const n = r.pts.length / 2; for (let i = 0; i < n; i += 7) for (const s of [-1, 1]) { const b = (i + 1) % n, z = (i + n - 1) % n, dx = r.pts[b * 2] - r.pts[z * 2], dy = r.pts[b * 2 + 1] - r.pts[z * 2 + 1], l = Math.hypot(dx, dy); o.push([r.pts[i * 2] - dy / l * s * (r.half + 0.9), r.pts[i * 2 + 1] + dx / l * s * (r.half + 0.9), (i / 7 + (s > 0 ? 2 : 0)) % 4]) } return o }
+    property int blink: 0; Timer { interval: 450; repeat: true; running: root.festive && root.mode === "playing"; onTriggered: root.blink = (root.blink + 1) % 4 }
     onTook: function (f, was) {
         if (f.track) { root.road = f.track; root.seenTrack = f.track.n; table.requestPaint(); small.requestPaint() }
         if (!was) { cam.px = f.cars[0][1]; cam.py = f.cars[0][2] }
@@ -65,7 +69,21 @@ RtShell {
                     { const q = 0, b = 1; c.save(); c.translate(r.pts[q] * k, r.pts[q + 1] * k); c.rotate(Math.atan2(r.pts[b * 2 + 1] - r.pts[1], r.pts[b * 2] - r.pts[0])); for (let i = 0; i < 2; i++) for (let j = 0; j < 12; j++) { c.fillStyle = (i + j) % 2 ? "#2a2a30" : "#ffffff"; c.fillRect((i - 1) * 0.75 * k, (-r.half + j * r.half / 6) * k, 0.75 * k, r.half / 6 * k) } c.restore() }
                     for (const side of [-1, 1]) { let run = 0, lx = 0, ly = 0; for (let i = 0; i <= n; i++) { const a = i % n, b = (i + 1) % n, z = (i + n - 1) % n; const dx = r.pts[b * 2] - r.pts[z * 2], dy = r.pts[b * 2 + 1] - r.pts[z * 2 + 1], l = Math.hypot(dx, dy), x = r.pts[a * 2] - dy / l * side * r.half, y = r.pts[a * 2 + 1] + dx / l * side * r.half; if (i) run += Math.hypot(x - lx, y - ly); lx = x; ly = y; if (run < 1.55 && i) continue; run = 0; c.save(); c.translate(x * k, y * k); c.rotate(Math.atan2(dy, dx) + (rnd() - 0.5) * 0.5); c.lineCap = "round"; for (const s of [["#8a5a10", 0.86], ["#f3b93a", 0.66], ["#ffe08a", 0.2]]) { c.beginPath(); c.arc(0, side * 0.75 * k, 0.85 * k, side > 0 ? -2.5 : 0.65, side > 0 ? -0.65 : 2.5); c.strokeStyle = s[0]; c.lineWidth = s[1] * k; c.stroke() } c.restore() } }
                 }
+                function sweet(c, x, y, s, rnd) {      // gingerbread people and candy canes
+                    c.save(); c.translate(x, y); c.rotate(rnd() * 1.2 - 0.6); c.lineCap = "round"; c.lineJoin = "round"
+                    if (s > 2 * k) {
+                        const body = function (col, w, dx) { c.strokeStyle = c.fillStyle = col; c.lineWidth = s * w; c.beginPath(); c.arc(dx, -s * 0.55 + dx, s * (0.16 + w / 2), 0, 7); c.fill(); c.beginPath(); c.moveTo(dx, -s * 0.2 + dx); c.lineTo(dx, s * 0.2 + dx); c.moveTo(-s * 0.5 + dx, -s * 0.12 + dx); c.lineTo(s * 0.5 + dx, -s * 0.12 + dx); c.moveTo(-s * 0.28 + dx, s * 0.72 + dx); c.lineTo(dx, s * 0.16 + dx); c.lineTo(s * 0.28 + dx, s * 0.72 + dx); c.stroke() }
+                        body("#40000000", 0.36, s * 0.06); body("#a5622c", 0.36, 0); body("#c17a3a", 0.29, 0)
+                        c.strokeStyle = "white"; c.lineWidth = s * 0.035; for (const p of [[-0.56, -0.22, -0.56, -0.02], [0.56, -0.22, 0.56, -0.02], [-0.4, 0.66, -0.2, 0.74], [0.2, 0.74, 0.4, 0.66]]) { c.beginPath(); c.moveTo(p[0] * s, p[1] * s); c.lineTo(p[2] * s, p[3] * s); c.stroke() }
+                        c.beginPath(); c.arc(0, -s * 0.54, s * 0.13, 0.4, 2.74); c.stroke(); c.fillStyle = "white"; for (const p of [[-0.09, -0.62], [0.09, -0.62]]) { c.beginPath(); c.arc(p[0] * s, p[1] * s, s * 0.035, 0, 7); c.fill() } c.fillStyle = "#d8301e"; for (const v of [-0.14, 0.06]) { c.beginPath(); c.arc(0, v * s, s * 0.055, 0, 7); c.fill() }
+                    } else {
+                        const cane = function (col, w, dx) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(s * 0.35 + dx, s + dx); c.lineTo(s * 0.35 + dx, -s * 0.4 + dx); c.arc(-s * 0.05 + dx, -s * 0.4 + dx, s * 0.4, 0, Math.PI, true); c.stroke() }
+                        cane("#40000000", s * 0.34, s * 0.08); cane("#c9202a", s * 0.34, 0); cane("#ffffff", s * 0.26, 0); c.strokeStyle = "#d8303a"; c.lineWidth = s * 0.11; c.lineCap = "butt"; for (let i = 0; i < 6; i++) { const v = s * (0.85 - i * 0.25); c.beginPath(); c.moveTo(s * 0.22, v + s * 0.07); c.lineTo(s * 0.48, v - s * 0.07); c.stroke() }
+                    }
+                    c.restore()
+                }
                 function thing(c, x, y, s, rnd) {
+                    if (root.festive && s < 5 * k) { sweet(c, x, y, s, rnd); return }
                     c.save(); c.translate(x, y); c.fillStyle = "#38000000"; c.beginPath(); c.arc(s * 0.08, s * 0.1, s, 0, 7); c.fill()
                     if (s > 5 * k) {      // a plate of spaghetti
                         c.fillStyle = "#f4f2ee"; c.beginPath(); c.arc(0, 0, s, 0, 7); c.fill(); c.strokeStyle = "#5f86b8"; c.lineWidth = s * 0.05; c.beginPath(); c.arc(0, 0, s * 0.88, 0, 7); c.stroke(); c.strokeStyle = "#e9c25a"; c.lineWidth = s * 0.045; for (let i = 0; i < 26; i++) { c.beginPath(); c.arc((rnd() - 0.5) * s * 0.6, (rnd() - 0.5) * s * 0.6, s * (0.15 + rnd() * 0.25), rnd() * 6, rnd() * 6 + 3); c.stroke() } c.fillStyle = "#c8351f"; c.beginPath(); c.arc(0, 0, s * 0.3, 0, 7); c.fill(); c.fillStyle = "#7a4326"; for (const p of [[0.1, 0.05], [-0.14, 0.02], [0.02, -0.15]]) { c.beginPath(); c.arc(p[0] * s, p[1] * s, s * 0.1, 0, 7); c.fill() }
@@ -74,6 +92,10 @@ RtShell {
                     } else { c.fillStyle = "#4b8f45"; c.rotate(rnd() * 6); c.beginPath(); c.moveTo(-s, 0); c.quadraticCurveTo(0, -s * 0.9, s, 0); c.quadraticCurveTo(0, s * 0.9, -s, 0); c.fill(); c.strokeStyle = "#a5d08f"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-s, 0); c.lineTo(s, 0); c.stroke() }      // basil
                     c.restore()
                 }
+            }
+            Repeater {
+                model: root.lights
+                Rectangle { required property var modelData; readonly property bool on: modelData[2] !== root.blink; readonly property color c: ["#ff4a3a", "#ffd24a", "#4ade6a", "#5aa8ff"][modelData[2]]; x: modelData[0] * table.k - 9; y: modelData[1] * table.k - 9; width: 18; height: 18; radius: 9; color: on ? Qt.rgba(c.r, c.g, c.b, 0.35) : "transparent"; Rectangle { anchors.centerIn: parent; width: 9; height: 9; radius: 4.5; color: parent.on ? Qt.lighter(parent.c, 1.25) : Qt.darker(parent.c, 1.8); border.color: "#40000000" } }
             }
             Repeater {
                 model: 8
@@ -91,12 +113,22 @@ RtShell {
                         Rectangle { x: -20; y: -11; width: 40; height: 22; radius: 8; color: car.c; border.color: Qt.darker(car.c, 1.6); border.width: 1.5 }
                         Rectangle { x: -20; y: -2.5; width: 40; height: 5; color: "#d0ffffff" }
                         Rectangle { x: -10; y: -8.5; width: 18; height: 17; radius: 5; color: Qt.lighter(car.c, 1.15); border.color: "#2b3a4a"; border.width: 3 }
+                        Item {      // home from the market with a tree on the roof, and a red nose
+                            visible: root.festive
+                            Rectangle { x: 18; y: -4.5; width: 9; height: 9; radius: 4.5; color: "#ff2a1e"; border.color: "#ffb0a0"; border.width: 1 }
+                            Canvas { x: -33; y: -16; width: 52; height: 32; scale: 0.68; onPaint: { const c = getContext("2d"); c.reset(); c.fillStyle = "#6b4423"; c.fillRect(44, 13.5, 8, 5); for (const t of [[46, 14], [35, 11.5], [24, 9]]) { c.fillStyle = "#145c28"; c.beginPath(); c.moveTo(t[0], 16 - t[1]); c.lineTo(t[0] - 20, 16); c.lineTo(t[0], 16 + t[1]); c.quadraticCurveTo(t[0] - 5, 16, t[0], 16 - t[1]); c.fill(); c.fillStyle = "#2a8a42"; c.beginPath(); c.moveTo(t[0] - 2, 16 - t[1] * 0.72); c.lineTo(t[0] - 17, 16); c.lineTo(t[0] - 2, 16 + t[1] * 0.72); c.quadraticCurveTo(t[0] - 7, 16, t[0] - 2, 16 - t[1] * 0.72); c.fill() } const b = ["#ff4a3a", "#ffd24a", "#5ab4ff", "#ffffff"]; [[40, 9], [41, 22], [33, 15], [29, 10], [28, 21], [20, 15], [37, 17]].forEach(function (p, i) { c.fillStyle = b[i % 4]; c.beginPath(); c.arc(p[0], p[1], 2, 0, 7); c.fill() }); c.fillStyle = "#ffd24a"; c.beginPath(); for (let i = 0; i < 10; i++) { const a = Math.PI + i * Math.PI / 5, r = i % 2 ? 2 : 5; c.lineTo(5 + Math.cos(a) * r, 16 + Math.sin(a) * r) } c.closePath(); c.fill(); c.strokeStyle = "#d8c8a0"; c.lineWidth = 1.2; for (const x of [26, 38]) { c.beginPath(); c.moveTo(x, 6); c.lineTo(x, 26); c.stroke() } } }
+                        }
                         Rectangle { x: 16; y: -8; width: 4; height: 4; radius: 2; color: "#fff6c8" } Rectangle { x: 16; y: 4; width: 4; height: 4; radius: 2; color: "#fff6c8" }
                     }
                     Text { visible: car.index > 0; anchors.horizontalCenter: parent.horizontalCenter; y: -36; textFormat: Text.PlainText; text: car.q ? root.nameOf(car.q[0]) : ""; color: "white"; font.pixelSize: 13; font.bold: true; style: Text.Outline; styleColor: "#c0000000" }
                 }
             }
         }
+    }
+
+    Repeater {      // snow in the kitchen: it's that time of year
+        model: root.festive && root.f !== null ? 36 : 0
+        Rectangle { required property int index; readonly property real s: 4 + index * 7 % 5; readonly property real t: root.time * (0.05 + s * 0.012) + index * 0.618; x: ((index * 0.381966 + Math.sin(root.time * 0.7 + index) * 0.012) % 1) * root.width; y: (t % 1) * (root.height + 20) - 10; width: s; height: s; radius: s / 2; color: "white"; opacity: 0.7 }
     }
 
     // ==== what a driver wants to know

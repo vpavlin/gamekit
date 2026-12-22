@@ -43,8 +43,8 @@ public:
     int join(const std::string& name, bool bot = false);          // -1: full
     void leave(int id);
     void step(int64_t now);
-    Driver& at(int id) { return d_[id]; }
-    const Driver& at(int id) const { return d_[id]; }
+    Driver& at(int id) { return d_[std::clamp(id, 0, kCars - 1)]; }
+    const Driver& at(int id) const { return d_[std::clamp(id, 0, kCars - 1)]; }
     Phase phase() const { return phase_; }
     int64_t left(int64_t now) const { return ends_ - now; }       // of this phase
     int round() const { return round_; }

@@ -13,7 +13,7 @@ RtShell {
     help: "W A S D move · Space jump · mouse aim · left click fire\nright click or F taser · 1–4, Q or wheel weapon"
     columns: ["Zaps", "Outs"]; alone: "blew a fuse"
     verb: function (m) { return ["", "blasted", "railed", "shorted", "tased"][m.w] || "" }
-    mouseLook: true; pictureChoice: true
+    mouseLook: true; pictureChoice: true; dressesUp: true
     hostWith: ({ bots: root.bots }); practiceWith: ({ bots: root.bots === 0 ? 4 : root.bots + 1 })
     options: Component { RowLayout { spacing: 6; Text { text: "Bots"; color: root.cText; font.pixelSize: 14 } Repeater { model: [0, 3, 5]; RtChip { required property int modelData; text: modelData === 0 ? "None" : modelData === 3 ? "A few" : "Many"; on: root.bots === modelData; onClicked: root.bots = modelData } } Item { Layout.fillWidth: true } } }
     settings: Component { ColumnLayout { spacing: 12
@@ -80,7 +80,7 @@ RtShell {
         View3D {
             id: view
             anchors.fill: parent
-            scale3d: root.sharp; detail: root.detail; time: root.time
+            scale3d: root.sharp; detail: root.detail; time: root.time; festive: root.festive
             yaw: root.yaw; pitch: root.pitch; fov: root.fov - (game.f && game.f.w === 2 && root.fire ? 6 : 0)
             eyeX: game.f ? game.f.eye[0] : 0; eyeY: game.f ? game.f.eye[1] : 6; eyeZ: game.f ? game.f.eye[2] : 0
             players: game.f ? game.f.P : []; looks: game.f ? game.f.Q : []; shots: game.f ? game.f.S : []; blasts: game.f ? game.f.E : []; beams: game.f ? game.f.B : []
@@ -127,7 +127,7 @@ RtShell {
         Row {
             anchors.horizontalCenter: parent.horizontalCenter; y: 12; spacing: 10
             visible: game.f !== null && game.f.score !== undefined
-            Rectangle { width: 58; height: 44; radius: 8; color: "#b0101014"; border.color: root.roster.length && game.f ? root.players8[root.mine().color] : "white"; border.width: 2; Column { anchors.centerIn: parent; Text { anchors.horizontalCenter: parent.horizontalCenter; text: game.f ? game.f.score : ""; color: "white"; font.pixelSize: 17; font.bold: true } Text { anchors.horizontalCenter: parent.horizontalCenter; text: "you"; color: "#c0c0c8"; font.pixelSize: 11 } } }
+            Rectangle { width: 58; height: 44; radius: 8; color: "#b0101014"; border.color: root.roster.length && game.f ? root.players8[root.mine().color] : "white"; border.width: 2; Column { anchors.centerIn: parent; Text { anchors.horizontalCenter: parent.horizontalCenter; text: game.f && game.f.score !== undefined ? game.f.score : ""; color: "white"; font.pixelSize: 17; font.bold: true } Text { anchors.horizontalCenter: parent.horizontalCenter; text: "you"; color: "#c0c0c8"; font.pixelSize: 11 } } }
             Rectangle { width: 86; height: 44; radius: 8; color: "#b0101014"; Column { anchors.centerIn: parent; Text { anchors.horizontalCenter: parent.horizontalCenter; text: game.f ? root.clock(game.f.left) : ""; color: game.f && game.f.left < 30000 && !game.f.pause ? "#ffb84d" : "white"; font.pixelSize: 17; font.bold: true } Text { anchors.horizontalCenter: parent.horizontalCenter; text: game.f ? "first to " + game.f.goal : ""; color: "#c0c0c8"; font.pixelSize: 11 } } }
             Rectangle { width: 58; height: 44; radius: 8; color: "#b0101014"; border.width: root.rival ? 1 : 0; border.color: root.rival ? root.players8[root.rival.color] : "white"; Column { anchors.centerIn: parent; Text { anchors.horizontalCenter: parent.horizontalCenter; text: game.f ? game.f.rival : ""; color: "white"; font.pixelSize: 17; font.bold: true } Text { width: 52; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; textFormat: Text.PlainText; text: root.rival ? root.rival.name : ""; color: "#c0c0c8"; font.pixelSize: 11 } } }
         }

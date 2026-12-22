@@ -8,6 +8,7 @@ Item {
     property real yaw: 0; property real pitch: 0; property real fov: 95        // radians; fov across, degrees
     property real time: 0
     property int detail: 1
+    property bool festive: false      // tree hats, fairy lights and snow: only for the eye, nobody gets bigger
     property real scale3d: 0.75
     property real itemMask: 0
     property int weapon: 0
@@ -41,7 +42,7 @@ Item {
         property matrix4x4 cam: Qt.matrix4x4(v.eyeX, cy, -sy * sp, sy * cp,
                                              v.eyeY, 0, cp, sp,
                                              v.eyeZ, -sy, -cy * sp, cy * cp,
-                                             Math.tan(v.fov * Math.PI / 360) / aspect, aspect, v.time, 0)
+                                             Math.tan(v.fov * Math.PI / 360) / aspect, aspect, v.time, v.festive ? 1 : 0)
         property matrix4x4 pA: v.m(v.players, 0); property matrix4x4 pB: v.m(v.players, 16)
         property matrix4x4 qA: v.m(v.looks, 0); property matrix4x4 qB: v.m(v.looks, 16)
         property matrix4x4 sA: v.m(v.shots, 0); property matrix4x4 sB: v.m(v.shots, 16)
