@@ -18,7 +18,8 @@ struct RelayConfig {
     std::string name = "gamekit relay";
     int maxRooms = 200, maxLinks = 500;
     int roomsPerIp = 8, linksPerIp = 32, linksPerRoom = 64;     // one address can't take it all (a school or a mobile network shares one)
-    int linkBytesPerSec = 96 * 1024;        // each way
+    int linkBytesPerSec = 48 * 1000;         // each way: three times what a full arena shooter needs, and no use for films
+    int ipBytesPerSec = 250 * 1000;          // what one address may send in all: a host with a full match needs half
     int64_t totalBytesPerSec = 12 * 1024 * 1024;
     bool open = true;                        // false: only the hosts and games below
     std::set<std::string> hosts;             // host keys, hex
@@ -58,6 +59,7 @@ private:
     std::map<uint64_t, Room> rooms_;
     std::map<uint32_t, Link> links_;
     std::map<std::pair<Addr, uint64_t>, uint32_t> byJoin_;
+    std::map<uint32_t, End> sent_;           // per address: what it may still send
     std::map<uint32_t, std::pair<int64_t, int>> work_;     // per address: signatures and lists this second
     double total_ = 0; int64_t totalAt_ = 0, sweep_ = 0;
     RelayStats st_; uint64_t probed_ = 0; std::vector<Addr> others_, locals_; Addr self_; int64_t localsAt_ = 0;
