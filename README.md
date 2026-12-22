@@ -37,6 +37,7 @@ membership won in a game (Grassroots) was registered through our gifter on 2 Dec
 | [`games/skyway`](games/skyway) | an 8-bit stunt racer on gamekit: core module, view, verifier, tests |
 | [`games/bubble`](games/bubble) | grow by eating, with an endless mode for the leaderboard |
 | [`games/ohmageddon`](games/ohmageddon) | an electric arena shooter for up to eight, in real time |
+| [`games/tarmacaroni`](games/tarmacaroni) | toy cars racing on a kitchen table, for up to eight: the real-time example |
 | [`arcade`](arcade) | the Logos Arcade: a signed directory of games, their high scores (checked by each game's WASM verifier), Play via Basecamp intents |
 | [`gifter`](gifter) | `gamekit_gifter`: the allocator's `gk-play` auth vector for every allowlisted game, on WASM verifiers |
 | [`arcade/repo`](arcade/repo) | the Arcade's Basecamp repository: approved games, mirrored |
