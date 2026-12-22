@@ -1,5 +1,5 @@
 #pragma once
-// Rivethall's rules: moving, shooting, items, bots and rounds. The host runs a Match; every player runs
+// Ohmageddon's rules: moving, shooting, items, bots and rounds. The host runs a Match; every player runs
 // move() on their own body too, so your own steps are instant and the host only confirms them.
 // No clocks, no threads, no network here: time comes in.
 #include "arena_map.h"
@@ -24,16 +24,20 @@ struct V3 {
 inline V3 facing(float yaw, float pitch) { return {std::sin(yaw) * std::cos(pitch), std::sin(pitch), std::cos(yaw) * std::cos(pitch)}; }
 
 constexpr int kMaxPlayers = 8;
+constexpr uint8_t kAlways = 1 << 1 | 1 << 4;      // the blaster and the taser are always with you
 constexpr int kTickHz = 60;
 constexpr float kDt = 1.f / kTickHz;
 constexpr float kRadius = 0.38f, kHeight = 1.8f, kEye = 1.62f, kStep = 0.52f;
 constexpr float kRun = 8.6f, kJump = 7.4f;
 
 enum Btn : uint8_t { kFwd = 1, kBack = 2, kLeft = 4, kRight = 8, kUp = 16, kFire = 32 };
-enum Weapon : uint8_t { kNone = 0, kBolter = 1, kLance = 2, kLauncher = 3 };
+enum Weapon : uint8_t { kNone = 0, kBlaster = 1, kRail = 2, kEmp = 3, kTaser = 4 };
 
-struct Cmd { uint32_t seq = 0; uint8_t buttons = 0, weapon = kBolter; float yaw = 0, pitch = 0; uint32_t seen = 0; };     // seen: the host time the player was looking at
-struct Body { V3 p, v; bool ground = false; bool held = false; };       // held: jump is still down from the last jump
+struct Cmd { uint32_t seq = 0; uint8_t buttons = 0, weapon = kBlaster; float yaw = 0, pitch = 0; uint32_t seen = 0; };     // seen: the host time the player was looking at
+// held: jump is still down from the last jump. shock: ticks left of a taser's or an EMP's shock: half speed,
+// and hands that won't obey (jammed()). It's part of the body so a player's own prediction feels it too.
+struct Body { V3 p, v; bool ground = false; bool held = false; uint8_t shock = 0; bool jammed() const { return shock > 12; } };
+constexpr float kTaserReach = 2.7f;
 
 void move(Body& b, const Cmd& c);                                   // one tick
 float rayWorld(V3 o, V3 d, float far);                              // distance to the first wall, or far
@@ -42,8 +46,8 @@ bool clear(V3 a, V3 b);                                             // can a see
 
 struct Player {
     int id = -1; bool used = false, bot = false, alive = false; std::string name; uint8_t color = 0;
-    Body b; float yaw = 0, pitch = 0; int hp = 100, shield = 0; uint8_t weapon = kBolter, owned = 1 << kBolter; int lances = 0, rockets = 0;
-    int score = 0, deaths = 0, streak = 0; int64_t back = 0, ready = 0, safe = 0, heard = 0; int ping = 0; int lastHitBy = -1; int64_t lastHitAt = 0;
+    Body b; float yaw = 0, pitch = 0; int hp = 100, shield = 0; uint8_t weapon = kBlaster, owned = kAlways; int rails = 0, emps = 0;
+    int score = 0, deaths = 0, streak = 0; int64_t back = 0, ready = 0, safe = 0, heard = 0; int ping = 0; int lastHitBy = -1; int64_t lastHitAt = 0, grit = 0;       // grit: until then no new shock
     std::deque<Cmd> cmds; Cmd last; double credit = 0;               // steps it may still take: nobody runs faster than time
     struct Past { int64_t t; V3 p; bool alive; }; std::deque<Past> past;
     // bots
@@ -76,12 +80,12 @@ public:
     int round() const { return round_; }
     const Rules& rules() const { return r_; }
     void setBots(int n) { r_.bots = n; }
-    static const char* weaponName(int w) { return w == kLance ? "Lance" : w == kLauncher ? "Launcher" : "Bolter"; }
+    static const char* weaponName(int w) { return w == kRail ? "Railgun" : w == kEmp ? "EMP" : w == kTaser ? "Taser" : "Blaster"; }
 private:
     uint32_t rnd() { s_ ^= s_ << 13; s_ ^= s_ >> 17; s_ ^= s_ << 5; return s_; }
     float rnd01() { return (float)(rnd() % 10000) / 10000.f; }
     void spawn(Player& p); void run(Player& p, const Cmd& c); void fire(Player& p, const Cmd& c);
-    void hurt(Player& t, int by, int dmg, uint8_t weapon, V3 push, V3 from); void blast(V3 at, int by, V3 n);
+    void hurt(Player& t, int by, int dmg, uint8_t weapon, V3 push, V3 from, int shock = 0); void blast(V3 at, int by, V3 n);
     Event& ev(uint8_t kind, V3 p, int a = -1, int b = -1, int n = 0);
     void fillBots(); Cmd think(Player& p); void newRound();
     V3 seenAt(const Player& t, uint32_t when) const;

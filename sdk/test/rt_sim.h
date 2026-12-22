@@ -1,7 +1,7 @@
 #pragma once
 // A pretend internet for gk::rt's tests: addresses, home routers (NATs), delay, loss. Deterministic.
-#include "../rt/node.h"
-#include "../rt/relay.h"
+#include "node.h"
+#include "relay.h"
 #include <algorithm>
 #include <functional>
 #include <queue>

@@ -1,0 +1,71 @@
+#include "game.h"
+#include <cstdlib>
+
+using nlohmann::json; using namespace gk::rt;
+namespace arena {
+namespace { json no(const std::string& e) { return {{"ok", false}, {"error", e}}; } int num(const json& j, const char* k, int d, int lo, int hi) { return j.contains(k) && j[k].is_number() ? std::clamp((int)j[k].get<double>(), lo, hi) : d; } }
+
+Game::Game(std::string dir, Discovery::Call p) : dir_(std::move(dir)), p2p_(std::move(p)) {
+    OnlineOptions o; o.game = "ohmageddon"; o.dir = dir_; o.libp2p = p2p_; o.envPrefix = "OHMAGEDDON"; if (const char* s = std::getenv("OHMAGEDDON_SERVICE")) o.service = s;
+    Node::Events e;
+    e.opened = [this](int p) { if (p == 0 && state_ == "joining") { me_ = std::make_unique<ClientSide>(net_->name().empty() ? "Player" : net_->name(), [this](const Bytes& b, bool rel) { net_->node().send(0, b, rel); }); me_->hello(); } };
+    e.closed = [this](int p, const std::string& why) { if (host_ && p != 0) host_->gone(p); else if (p == 0 && !host_) { me_.reset(); error_ = state_ == "playing" || state_ == "joining" ? why : ""; state_ = "menu"; } };
+    e.message = [this](int p, const uint8_t* d, size_t n, bool rel) { if (host_) host_->message(p, d, n, rel, steadyNow()); else if (me_ && p == 0) me_->message(d, n, rel, steadyNow()); };
+    net_ = std::make_unique<Online>(o, e); net_->node().browse("ohmageddon"); t_ = std::thread([this] { run(); });
+}
+Game::~Game() { stop_ = true; if (t_.joinable()) t_.join(); { std::lock_guard<std::mutex> l(m_); stopAll("the host left"); } net_.reset(); }
+
+void Game::run() { while (!stop_) { net_->wait(3); std::lock_guard<std::mutex> l(m_); tick(steadyNow()); } }
+
+void Game::tick(int64_t now) {
+    net_->poll();
+    if (host_) {
+        for (int p = 1; p < 200; p++) { const PeerStats s = net_->node().stats(p); if (s.open) host_->ping(p, s.rtt); else if (p > 60) break; }
+        host_->poll(now); if (host_) { const int n = host_->players(); if (n != ad_.players && !practice_) { ad_.players = n; net_->node().host(ad_); } }
+    }
+    Input in = in_; if (now - framed_ > 400) in.buttons = 0;       // the view is hidden: hands off the keys
+    if (me_) { me_->poll(now, in); if (state_ == "joining" && me_->playing()) state_ = "playing"; if (!me_->refused().empty()) { const std::string w = me_->refused(); stopAll(""); error_ = w; } }
+}
+
+void Game::stopAll(const std::string& why) {
+    if (host_) { net_->node().unhost(why); host_.reset(); } else if (state_ != "menu") net_->node().leave(0);
+    me_.reset(); state_ = "menu"; practice_ = false; in_ = Input();
+}
+
+void Game::startHost(const json& c, bool practice) {
+    stopAll("the host started another match"); error_.clear(); practice_ = practice; const std::string name = net_->name().empty() ? "Player" : net_->name();
+    Rules r; r.bots = num(c, "bots", practice ? 4 : 3, 0, kMaxPlayers); r.goal = num(c, "goal", 20, 1, 100); r.roundMs = num(c, "minutes", 5, 1, 60) * 60000;
+    host_ = std::make_unique<HostSide>((uint32_t)std::rand() ^ (uint32_t)steadyNow(), r, [this](int p, const Bytes& b, bool rel) { if (p == 0) { if (me_) me_->message(b.data(), b.size(), rel, steadyNow()); } else net_->node().send(p, b, rel); });
+    me_ = std::make_unique<ClientSide>(name, [this](const Bytes& b, bool rel) { if (host_) host_->message(0, b.data(), b.size(), rel, steadyNow()); }); me_->hello(); state_ = "playing";
+    if (practice) return;
+    ad_ = RoomAd(); ad_.game = "ohmageddon"; ad_.name = cleanText(c.contains("title") && c["title"].is_string() ? c["title"].get<std::string>() : "", kNameMax); if (ad_.name.empty()) ad_.name = cleanText(name + "'s match", kNameMax);
+    ad_.info = "first to " + std::to_string(r.goal) + (r.bots > 1 ? ", with bots" : ""); ad_.players = 1; ad_.max = kMaxPlayers; ad_.priv = c.contains("private") && c["private"].is_boolean() && c["private"].get<bool>(); net_->node().host(ad_);
+}
+
+std::string Game::lobby() {
+    std::lock_guard<std::mutex> l(m_); json j = net_->lobby(); j["state"] = state_; j["error"] = error_;
+    if (host_ && !practice_) j["match"] = {{"title", ad_.name}, {"private", ad_.priv}, {"players", ad_.players}, {"code", j["code"]}, {"listed", j["listed"]}};
+    return j.dump();
+}
+
+std::string Game::command(const std::string& s) {
+    const json c = json::parse(s, nullptr, false); if (!c.is_object()) return no("not a command").dump();
+    const std::string w = c.contains("do") && c["do"].is_string() ? c["do"].get<std::string>() : ""; std::lock_guard<std::mutex> l(m_); auto str = [&](const char* k) { return c.contains(k) && c[k].is_string() ? c[k].get<std::string>() : std::string(); };
+    if (w == "host" || w == "practice") { startHost(c, w == "practice"); return json{{"ok", true}}.dump(); }
+    if (w == "join") { const RoomInfo* r = net_->room(str("id")); if (!r) return no("that match is gone").dump(); const RoomInfo k = *r; stopAll(""); error_.clear(); state_ = "joining"; net_->node().join(k); return json{{"ok", true}}.dump(); }
+    if (w == "code") { uint64_t id; Addr a; if (!Node::readCode(str("code"), id, a)) return no("that isn't a match code: check it for a typo").dump(); stopAll(""); error_.clear(); state_ = "joining"; net_->node().joinCode(str("code"), "ohmageddon"); return json{{"ok", true}}.dump(); }
+    if (w == "leave") { stopAll("the host closed the match"); error_.clear(); return json{{"ok", true}}.dump(); }
+    if (w == "chat") { if (me_) me_->chat(str("text")); return json{{"ok", true}}.dump(); }
+    return net_->command(c).dump();
+}
+
+std::string Game::frame(const std::string& s) {
+    const json q = json::parse(s, nullptr, false); json j; bool grab = false; int rv = -1; json mouse;
+    if (q.is_object()) { grab = q.contains("grab") && q["grab"].is_boolean() && q["grab"].get<bool>(); rv = num(q, "rv", -1, -1, 1 << 30); }
+    { std::lock_guard<std::mutex> l(pm_); if (grab) { float x, y; if (ptr_.hold(x, y)) mouse = {x, y}; } else ptr_.release(); }
+    std::lock_guard<std::mutex> l(m_); const int64_t now = steadyNow(); framed_ = now;
+    if (q.is_object()) { in_.buttons = (uint8_t)num(q, "b", 0, 0, 255); in_.weapon = (uint8_t)num(q, "w", 1, 0, 4); if (q.contains("y") && q["y"].is_number()) in_.yaw = q["y"].get<float>(); if (q.contains("p") && q["p"].is_number()) in_.pitch = q["p"].get<float>(); }
+    if (me_ && me_->playing()) { j = me_->frame(now, rv); if (!host_) { const PeerStats t = net_->node().stats(0); j["net"] = {{"path", t.direct ? "direct" : "relay"}, {"rtt", t.rtt}, {"loss", std::lround(t.loss * 100)}}; } else j["net"] = {{"path", practice_ ? "practice" : "host"}, {"rtt", 0}, {"loss", 0}}; }
+    j["state"] = state_; j["mouse"] = mouse; if (!error_.empty()) j["error"] = error_; return j.dump();
+}
+}

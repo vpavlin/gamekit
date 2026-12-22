@@ -26,7 +26,8 @@ void move(Body& b, const Cmd& c) {
     if (w.x != 0 || w.z != 0) w = w.unit(); else w = {};
     V3 h{b.v.x, 0, b.v.z};
     if (b.ground) { const float s = h.len(); if (s > 0) h = h * (std::max(0.f, s - std::max(s, 3.f) * 8.f * kDt) / s); }        // friction
-    const float want = b.ground ? kRun : 2.6f, acc = (b.ground ? 11.f : 9.f) * kRun * kDt, add = want - h.dot(w);                    // in the air you steer, not stop
+    if (b.shock) b.shock--;
+    const float want = (b.ground ? kRun : 2.6f) * (b.shock ? 0.5f : 1.f), acc = (b.ground ? 11.f : 9.f) * kRun * kDt, add = want - h.dot(w);                    // in the air you steer, not stop
     if ((w.x != 0 || w.z != 0) && add > 0) h = h + w * std::min(acc, add);
     b.v.x = h.x; b.v.z = h.z;
     const bool up = c.buttons & kUp; if (up && b.ground && !b.held) { b.v.y = kJump; b.ground = false; b.held = true; } if (!up) b.held = false;
@@ -96,7 +97,7 @@ void Match::input(int id, const Cmd& c) {
 void Match::spawn(Player& p) {
     int best = 0; float far = -1e9f;
     for (int i = 0; i < kSpawns; i++) { const V3 s{kSpawn[i].x, kSpawn[i].y, kSpawn[i].z}; float d = 40 + rnd01() * 14; for (auto& o : p_) if (o.used && o.alive && o.id != p.id) { const float k = (o.b.p - s).len(); d = std::min(d, k + (clear(o.b.p + V3{0, kEye, 0}, s + V3{0, 1, 0}) ? 0 : 9) + rnd01() * 5); } if (d > far) { far = d; best = i; } }
-    p.b = Body(); p.b.p = {kSpawn[best].x, kSpawn[best].y + 0.01f, kSpawn[best].z}; p.yaw = kSpawn[best].yaw; p.pitch = 0; p.hp = 100; p.shield = 0; p.weapon = kBolter; p.owned = 1 << kBolter; p.lances = p.rockets = 0; p.alive = true; p.streak = 0; p.ready = now_ + 250; p.safe = now_ + 1500; p.past.clear(); p.foe = -1; p.path.clear(); p.lastHitBy = -1;
+    p.b = Body(); p.b.p = {kSpawn[best].x, kSpawn[best].y + 0.01f, kSpawn[best].z}; p.yaw = kSpawn[best].yaw; p.pitch = 0; p.hp = 100; p.shield = 0; p.weapon = kBlaster; p.owned = kAlways; p.rails = p.emps = 0; p.alive = true; p.streak = 0; p.ready = now_ + 250; p.safe = now_ + 1500; p.past.clear(); p.foe = -1; p.path.clear(); p.lastHitBy = -1;
     ev(eSpawn, p.b.p, p.id);
 }
 
@@ -106,10 +107,12 @@ V3 Match::seenAt(const Player& t, uint32_t when) const {       // where this one
     return t.b.p;
 }
 
-void Match::hurt(Player& t, int by, int dmg, uint8_t weapon, V3 push, V3 from) {
+void Match::hurt(Player& t, int by, int dmg, uint8_t weapon, V3 push, V3 from, int shock) {
     if (!t.alive || pause_) return;
     t.b.v = t.b.v + push; if (push.y > 1) t.b.ground = false;
     if (now_ < t.safe && by != t.id) return;
+    if (shock && by != t.id && now_ >= t.grit) { t.b.shock = (uint8_t)shock; t.grit = now_ + 1700; }      // nobody is held in shock
+    if (weapon == kEmp && by != t.id) t.shield = std::max(0, t.shield - dmg / 2);                          // an EMP eats insulation
     const int sh = std::min(t.shield, dmg * 2 / 3); t.shield -= sh; t.hp -= dmg - sh; if (by >= 0 && by != t.id) { t.lastHitBy = by; t.lastHitAt = now_; }
     { Event& e = ev(eHurt, t.b.p, t.id, by, dmg); e.q = from; } if (by >= 0 && by != t.id) ev(eHit, t.b.p, by, t.id, dmg);
     if (t.hp > 0) return;
@@ -123,23 +126,28 @@ void Match::blast(V3 at, int by, V3 n) {
     constexpr float R = 3.6f; ev(eBlast, at + n * 0.1f, by, -1, 1);
     for (auto& t : p_) if (t.used && t.alive) {
         const V3 c = t.b.p + V3{0, 0.9f, 0}; const V3 d = c - at; const float l = std::max(0.f, d.len() - 0.4f); if (l >= R || !clear(at + n * 0.15f, c)) continue; const float k = 1 - l / R; const V3 u = (d + V3{0, 0.35f, 0}).unit();
-        hurt(t, by, (int)(k * (t.id == by ? 38 : 78)) + 6, kLauncher, u * ((t.id == by ? 15.f : 11.f) * (0.35f + 0.65f * k)), at);
+        hurt(t, by, (int)(k * (t.id == by ? 38 : 62)) + 6, kEmp, u * ((t.id == by ? 15.f : 11.f) * (0.35f + 0.65f * k)), at, k > 0.35f ? 30 : 0);
     }
 }
 
 void Match::fire(Player& p, const Cmd& c) {
-    if (now_ < p.ready || pause_) return;
+    if (now_ < p.ready || pause_ || p.b.jammed()) return;
     const V3 eye = p.b.p + V3{0, kEye, 0}, d = facing(c.yaw, c.pitch), r{std::cos(c.yaw), 0, -std::sin(c.yaw)}, from = eye + d * 0.5f + r * 0.18f + V3{0, -0.16f, 0};
-    if (p.weapon == kLance && p.lances <= 0) p.weapon = kBolter;
-    if (p.weapon == kLauncher && p.rockets <= 0) p.weapon = kBolter;
+    if (p.weapon == kRail && p.rails <= 0) p.weapon = kBlaster;
+    if (p.weapon == kEmp && p.emps <= 0) p.weapon = kBlaster;
     p.safe = 0;
-    if (p.weapon == kLance) {
-        p.lances--; p.ready = now_ + 1050; float far = rayWorld(eye, d, 120); int who = -1;
-        for (auto& t : p_) if (t.used && t.alive && t.id != p.id) { const float k = rayBody(eye, d, seenAt(t, c.seen), far); if (k < far) { far = k; who = t.id; } }
-        Event& e = ev(eFire, from, p.id, who, kLance); e.q = eye + d * far; if (who >= 0) hurt(p_[who], p.id, 72, kLance, d * 5.f + V3{0, 1.5f, 0}, eye); return;
+    if (p.weapon == kTaser) {
+        p.ready = now_ + 850; int who = -1; float best = kTaserReach; V3 to = eye + d * std::min(kTaserReach, rayWorld(eye, d, kTaserReach));
+        for (auto& t : p_) if (t.used && t.alive && t.id != p.id) { const V3 c0 = seenAt(t, c.seen) + V3{0, 1.0f, 0}, k = c0 - eye; const float l = std::max(0.01f, k.len() - 0.4f); if (l < best && k.unit().dot(d) > 0.80f && clear(eye, c0)) { best = l; who = t.id; to = c0; } }      // it finds its mark: close is enough
+        Event& e = ev(eFire, from, p.id, who, kTaser); e.q = to; if (who >= 0) hurt(p_[who], p.id, 36, kTaser, d * 2.f, eye, 42); return;
     }
-    Shot s; s.id = nextShot_++; s.kind = p.weapon == kLauncher ? 2 : 1; s.owner = (int8_t)p.id; s.born = now_; s.dead = false; const float aim = rayWorld(eye, d, 60); const V3 to = eye + d * std::max(aim, 4.f); s.p = from; if (!clear(eye, from)) s.p = eye;
-    s.v = (to - s.p).unit() * (s.kind == 2 ? 24.f : 46.f); if (p.weapon == kLauncher) { p.rockets--; p.ready = now_ + 750; } else p.ready = now_ + 115;
+    if (p.weapon == kRail) {
+        p.rails--; p.ready = now_ + 1050; float far = rayWorld(eye, d, 120); int who = -1;
+        for (auto& t : p_) if (t.used && t.alive && t.id != p.id) { const float k = rayBody(eye, d, seenAt(t, c.seen), far); if (k < far) { far = k; who = t.id; } }
+        Event& e = ev(eFire, from, p.id, who, kRail); e.q = eye + d * far; if (who >= 0) hurt(p_[who], p.id, 72, kRail, d * 5.f + V3{0, 1.5f, 0}, eye); return;
+    }
+    Shot s; s.id = nextShot_++; s.kind = p.weapon == kEmp ? 2 : 1; s.owner = (int8_t)p.id; s.born = now_; s.dead = false; const float aim = rayWorld(eye, d, 60); const V3 to = eye + d * std::max(aim, 4.f); s.p = from; if (!clear(eye, from)) s.p = eye;
+    s.v = (to - s.p).unit() * (s.kind == 2 ? 24.f : 46.f); if (p.weapon == kEmp) { p.emps--; p.ready = now_ + 750; } else p.ready = now_ + 115;
     // The shooter saw the others where they were a moment ago: let the shot catch up with that moment.
     const float lag = p.bot ? 0 : std::min(0.12f, (float)std::max<int64_t>(0, now_ - (int64_t)c.seen) / 1000.f * 0.5f); const float ahead = std::min(s.v.len() * lag, std::max(0.f, rayWorld(s.p, s.v.unit(), 60) - 0.3f)); bool near = false; for (auto& t : p_) if (t.used && t.alive && t.id != p.id && (t.b.p - s.p).len() < ahead + 2) near = true; if (!near) s.p = s.p + s.v.unit() * ahead;
     Event& e = ev(eFire, s.p, p.id, -1, p.weapon); e.q = s.v; e.b = -1; shots_.push_back(s); if (shots_.size() > 60) shots_.erase(shots_.begin());
@@ -147,7 +155,7 @@ void Match::fire(Player& p, const Cmd& c) {
 
 void Match::run(Player& p, const Cmd& c) {
     p.yaw = c.yaw; p.pitch = c.pitch; const Body before = p.b; move(p.b, c); if (before.ground && !p.b.ground && p.b.v.y > kJump + 0.5f) ev(ePad, before.p, p.id);
-    if (c.weapon >= kBolter && c.weapon <= kLauncher && (p.owned >> c.weapon & 1) && (c.weapon != kLance || p.lances > 0) && (c.weapon != kLauncher || p.rockets > 0) && c.weapon != p.weapon) { p.weapon = c.weapon; p.ready = std::max(p.ready, now_ + 180); }
+    if (c.weapon >= kBlaster && c.weapon <= kTaser && (p.owned >> c.weapon & 1) && (c.weapon != kRail || p.rails > 0) && (c.weapon != kEmp || p.emps > 0) && c.weapon != p.weapon) { p.weapon = c.weapon; p.ready = std::max(p.ready, now_ + 180); }
     if (c.buttons & kFire) fire(p, c);
 }
 
@@ -172,7 +180,7 @@ void Match::step(int64_t now) {
         for (int i = 0; i < kItems; i++) if (p.alive && (items_ >> i & 1)) {
             const MapItem& k = kItem[i]; const float dx = p.b.p.x - k.x, dz = p.b.p.z - k.z; if (dx * dx + dz * dz > 1.2f || std::fabs(p.b.p.y - k.y) > 1.3f) continue; int64_t back = 15000;
             if (k.kind == kHealth) { if (p.hp >= 100) continue; p.hp = std::min(100, p.hp + 40); } else if (k.kind == kShield) { if (p.shield >= 100) continue; p.shield = std::min(100, p.shield + 40); back = 20000; } else if (k.kind == kBigShield) { if (p.shield >= 100) continue; p.shield = 100; back = 40000; }
-            else if (k.kind == kLanceItem) { if (p.lances >= 10) continue; const bool had = p.owned >> kLance & 1; p.owned |= 1 << kLance; p.lances = std::min(10, p.lances + 5); if (!had && p.bot) p.weapon = kLance; back = 20000; } else { if (p.rockets >= 16) continue; p.owned |= 1 << kLauncher; p.rockets = std::min(16, p.rockets + 8); if (p.bot && p.weapon == kBolter) p.weapon = kLauncher; }
+            else if (k.kind == kRailItem) { if (p.rails >= 10) continue; const bool had = p.owned >> kRail & 1; p.owned |= 1 << kRail; p.rails = std::min(10, p.rails + 5); if (!had && p.bot) p.weapon = kRail; back = 20000; } else { if (p.emps >= 16) continue; p.owned |= 1 << kEmp; p.emps = std::min(16, p.emps + 8); if (p.bot && p.weapon == kBlaster) p.weapon = kEmp; }
             items_ &= ~(1u << i); itemBack_[i] = now_ + back; ev(ePickup, {k.x, k.y + 0.7f, k.z}, p.id, i, k.kind);
         }
         p.past.push_back({now_, p.b.p, p.alive}); while (p.past.size() > 30) p.past.pop_front();
@@ -181,7 +189,7 @@ void Match::step(int64_t now) {
     for (auto& s : shots_) if (!s.dead) {
         const float l = s.v.len() * kDt; const V3 d = s.v.unit(); float far = rayWorld(s.p, d, l); int who = -1; for (auto& t : p_) if (t.used && t.alive && t.id != s.owner) { const float k = rayBody(s.p, d, t.b.p, far); if (k < far) { far = k; who = t.id; } }
         const V3 at = s.p + d * far;
-        if (who >= 0) { s.dead = true; if (s.kind == 2) { hurt(p_[who], s.owner, 40, kLauncher, d * 6.f, at - d * 3.f); blast(at, s.owner, d * -1.f); } else { hurt(p_[who], s.owner, 11, kBolter, d * 1.2f, at - d * 4.f); ev(eSpark, at, s.owner, who); } }
+        if (who >= 0) { s.dead = true; if (s.kind == 2) { hurt(p_[who], s.owner, 20, kEmp, d * 5.f, at - d * 3.f); blast(at, s.owner, d * -1.f); } else { hurt(p_[who], s.owner, 11, kBlaster, d * 1.2f, at - d * 4.f); ev(eSpark, at, s.owner, who); } }
         else if (far < l) { s.dead = true; if (s.kind == 2) blast(at, s.owner, d * -1.f); else ev(eSpark, at, s.owner); } else s.p = at;
         if (now_ - s.born > 4000) s.dead = true;
     }
@@ -235,12 +243,12 @@ Cmd Match::think(Player& p) {
         p.think = now_ + 90 + rnd() % 60; int foe = -1; float best = 1e9f;
         for (auto& t : p_) if (t.used && t.alive && t.id != p.id) { const V3 at = t.b.p + V3{0, 1.1f, 0}, d = at - eye; const float l = d.len(); const bool front = d.unit().dot(facing(p.yaw, p.pitch)) > 0.25f || l < 6 || t.id == p.foe || (t.id == p.lastHitBy && now_ - p.lastHitAt < 1500); if (!front || !clear(eye, at)) continue; const float k = l + (t.id == p.foe ? -6 : 0); if (k < best) { best = k; foe = t.id; } }
         if (foe != p.foe) { p.foe = foe; p.sawAt = now_; p.aimX = (rnd01() - 0.5f) * 0.30f; p.aimY = (rnd01() - 0.5f) * 0.16f; }
-        const bool lances = p.lances > 0, rockets = p.rockets > 0; p.weapon = foe >= 0 && rockets && best < 16 && best > 3.5f ? kLauncher : lances && best > 9 ? kLance : kBolter; c.weapon = p.weapon;
+        const bool rails = p.rails > 0, emps = p.emps > 0; p.weapon = foe >= 0 && best < 2.4f ? kTaser : foe >= 0 && emps && best < 16 && best > 3.5f ? kEmp : rails && best > 9 ? kRail : kBlaster; c.weapon = p.weapon;
     }
     // where to go: something useful, or wherever the fight is
     if (p.path.empty()) {
         const int a = nearest(w, p.b.p); int goal = -1; float best = -1e9f;
-        for (int i = 0; i < kItems; i++) { const int k = kItem[i].kind; float v = !(items_ >> i & 1) ? -30 : k == kHealth ? (100 - p.hp) * 0.7f - 8 : k == kBigShield ? 34 : k == kShield ? 14 - p.shield * 0.3f : k == kLauncherItem ? (p.rockets ? 2 : 30) : (p.lances ? 2 : 24); v -= ((V3{kItem[i].x, kItem[i].y, kItem[i].z}) - p.b.p).len() * 0.7f; v += rnd01() * 16; if (v > best) { best = v; goal = nearest(w, {kItem[i].x, kItem[i].y, kItem[i].z}); } }
+        for (int i = 0; i < kItems; i++) { const int k = kItem[i].kind; float v = !(items_ >> i & 1) ? -30 : k == kHealth ? (100 - p.hp) * 0.7f - 8 : k == kBigShield ? 34 : k == kShield ? 14 - p.shield * 0.3f : k == kEmpItem ? (p.emps ? 2 : 30) : (p.rails ? 2 : 24); v -= ((V3{kItem[i].x, kItem[i].y, kItem[i].z}) - p.b.p).len() * 0.7f; v += rnd01() * 16; if (v > best) { best = v; goal = nearest(w, {kItem[i].x, kItem[i].y, kItem[i].z}); } }
         if (best < 2 || goal == a) goal = (int)(rnd() % w.at.size());
         p.path = route(w, a, goal); p.node = a; if (p.path.empty() && goal == a) p.path = {(int)(rnd() % w.at.size())};
     }
@@ -250,14 +258,14 @@ Cmd Match::think(Player& p) {
     const float walk = std::atan2(go.x - p.b.p.x, go.z - p.b.p.z);
     float yaw = walk, pitch = 0; const bool fight = p.foe >= 0 && p_[p.foe].alive;
     if (fight) {
-        const Player& t = p_[p.foe]; V3 at = t.b.p + V3{0, p.weapon == kLauncher ? 0.35f : 1.05f, 0}; const float l = (at - eye).len(); if (p.weapon != kLance) at = at + V3{t.b.v.x, t.b.ground ? 0 : t.b.v.y * 0.5f, t.b.v.z} * (l / (p.weapon == kLauncher ? 24.f : 46.f) * (0.4f + 0.6f * p.skill));
+        const Player& t = p_[p.foe]; V3 at = t.b.p + V3{0, p.weapon == kEmp ? 0.35f : 1.05f, 0}; const float l = (at - eye).len(); if (p.weapon != kRail) at = at + V3{t.b.v.x, t.b.ground ? 0 : t.b.v.y * 0.5f, t.b.v.z} * (l / (p.weapon == kEmp ? 24.f : 46.f) * (0.4f + 0.6f * p.skill));
         const V3 d = at - eye; const float miss = 1.25f - p.skill; p.aimX += (rnd01() - 0.5f) * 0.022f * miss - p.aimX * 0.03f; p.aimY += (rnd01() - 0.5f) * 0.012f * miss - p.aimY * 0.03f; yaw = std::atan2(d.x, d.z) + p.aimX; pitch = std::atan2(d.y, std::sqrt(d.x * d.x + d.z * d.z)) + p.aimY;
     }
     const float turn = (3.2f + 6.f * p.skill) * kDt * (fight ? 1.f : 1.2f), dy = wrap(yaw - p.yaw), dp = pitch - p.pitch; c.yaw = wrap(p.yaw + std::clamp(dy * 0.28f, -turn, turn)); c.pitch = p.pitch + std::clamp(dp * 0.25f, -turn, turn);
     // legs go their own way, whatever the eyes do
     const float rel = wrap(walk - c.yaw); uint8_t b = 0; const float cf = std::cos(rel), sf = std::sin(rel); if (cf > 0.38f) b |= kFwd; if (cf < -0.38f) b |= kBack; if (sf > 0.38f) b |= kRight; if (sf < -0.38f) b |= kLeft;
     if (fight) { if (now_ >= p.strafeAt) { p.strafeAt = now_ + 350 + rnd() % 700; p.strafe = (int)(rnd() % 3) - 1; } const float side = wrap(std::atan2(p_[p.foe].b.p.x - p.b.p.x, p_[p.foe].b.p.z - p.b.p.z) - c.yaw); if (std::fabs(side) < 1 && p.path.size() < 2 && p.strafe) { b &= (uint8_t)~(kLeft | kRight); b |= p.strafe > 0 ? kRight : kLeft; }
-        if (now_ - p.sawAt > 420 - (int)(300 * p.skill) && std::fabs(dy) < (p.weapon == kLance ? 0.05f : 0.16f) && std::fabs(dp) < 0.16f && (p.weapon != kBolter || rnd() % 100 < 45 + (uint32_t)(45 * p.skill))) b |= kFire; }
+        if (now_ - p.sawAt > 420 - (int)(300 * p.skill) && std::fabs(dy) < (p.weapon == kRail ? 0.05f : p.weapon == kTaser ? 0.5f : 0.16f) && std::fabs(dp) < 0.16f && (p.weapon != kBlaster || rnd() % 100 < 45 + (uint32_t)(45 * p.skill))) b |= kFire; }
     if (jump && p.b.ground && now_ % 560 < 60) b |= kUp;
     if (fight && p.b.ground && rnd() % 260 == 0) b |= kUp;
     c.buttons = b; return c;

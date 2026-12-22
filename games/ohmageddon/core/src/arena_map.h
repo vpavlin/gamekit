@@ -69,7 +69,7 @@ constexpr MapSpawn kSpawn[kSpawns] = {
     {0.0f, 0.0f, 0.0f, 1.571f},
     {12.0f, 0.0f, -10.0f, 5.236f},
 };
-enum ItemKind { kHealth = 1, kShield, kLanceItem, kLauncherItem, kBigShield };
+enum ItemKind { kHealth = 1, kShield, kRailItem, kEmpItem, kBigShield };
 struct MapItem { float x, y, z; int kind; };
 constexpr int kItems = 12;
 constexpr MapItem kItem[kItems] = {

@@ -32,7 +32,7 @@ box(12, 3.2, 15.4, 13.6, 4.4, 17, CRATE); box(-13.6, 3.2, -17, -12, 4.4, -15.4, 
 PADS = [((9.5, 0, 0), (15.5, 5.8, 0)), ((-6.5, 0, 0), (-1.5, 3.2, 0)), ((11, 0, 10), (11, 3.2, 15.2)), ((-11, 0, -10), (-11, 3.2, -15.2))]
 SPAWNS = [(-17, 0, -10, 45), (17, 0, 10, 225), (-17, 0, 17, 135), (17, 0, -17, 315), (0, 0, 17, 180), (0, 0, -17, 0),
           (-15, 3.2, 17, 135), (15, 3.2, -17, 315), (17, 3.2, 17, 225), (-17, 3.2, -17, 45), (0, 0, 0, 90), (12, 0, -10, 300)]
-# kinds: 1 health, 2 shield, 3 lance, 4 launcher, 5 big shield
+# kinds: 1 charge (health), 2 insulation (shield), 3 railgun, 4 EMP launcher, 5 full insulation
 ITEMS = [(0, 3.2, 0, 4), (16, 5.8, 0, 3), (-12.7, 1.7, 0, 5), (0, 0, 10.5, 1), (0, 0, -10.5, 1), (15, 0, 16, 1), (-15, 0, -16, 1),
          (18.4, 3.2, 16.5, 2), (-18.4, 3.2, -16.5, 2), (0, 0, 0, 2), (-6, 3.2, 16.5, 3), (6, 3.2, -16.5, 4)]
 
@@ -50,7 +50,7 @@ def cpp():
     o += ["    {" + ", ".join(f(v) + "f" for v in (*a, *launch(a, b))) + "}," for a, b in PADS] + ["};"]
     o += ["struct MapSpawn { float x, y, z, yaw; };", f"constexpr int kSpawns = {len(SPAWNS)};", "constexpr MapSpawn kSpawn[kSpawns] = {"]
     o += ["    {" + ", ".join(f(v) + "f" for v in (*s[:3], math.radians(s[3]))) + "}," for s in SPAWNS] + ["};"]
-    o += ["enum ItemKind { kHealth = 1, kShield, kLanceItem, kLauncherItem, kBigShield };", "struct MapItem { float x, y, z; int kind; };", f"constexpr int kItems = {len(ITEMS)};", "constexpr MapItem kItem[kItems] = {"]
+    o += ["enum ItemKind { kHealth = 1, kShield, kRailItem, kEmpItem, kBigShield };", "struct MapItem { float x, y, z; int kind; };", f"constexpr int kItems = {len(ITEMS)};", "constexpr MapItem kItem[kItems] = {"]
     o += ["    {" + ", ".join(f(v) + "f" for v in s[:3]) + f", {s[3]}}}," for s in ITEMS] + ["};", "}", ""]
     return "\n".join(o)
 

@@ -1,0 +1,17 @@
+{
+  "name": "ohmageddon_core",
+  "display_name": "Ohmageddon Core",
+  "icon": "icon.png",
+  "version": "0.1.0",
+  "type": "core",
+  "interface": "universal",
+  "category": "games",
+  "description": "Ohmageddon on gamekit (the Logos game SDK): the arena shooter's rules and bots, matches between players over gamekit's real-time network (direct when possible, else through a relay found by Logos service discovery), and a relay of your own for other players",
+  "main": "ohmageddon_core_plugin",
+  "dependencies": [],
+  "nix": {
+    "packages": { "build": ["libsodium", "tinycbor"], "runtime": ["libsodium", "tinycbor"] },
+    "external_libraries": [{ "name": "libp2p", "vendor_path": "lib" }],
+    "cmake": { "find_packages": [], "extra_sources": [], "extra_include_dirs": ["src", "rt", "lib"], "extra_link_libraries": [] }
+  }
+}
