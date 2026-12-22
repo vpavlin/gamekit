@@ -60,7 +60,7 @@ Item {
         call("lobby", [], function (r) {
             if (!r || !r.rooms) return
             root.lobby = r; if (r.error) root.note = r.error
-            if (!root.lobbyIn) { root.lobbyIn = true; if (r.name) nameField.text = r.name; if (r.relay) { portField.text = String(r.relay.port || 47700); titleField.text = r.relay.title || ""; pubField.text = r.relay["public"] || "" } const v = r.view || {}; if (v.sens) root.sens = v.sens; if (v.fov) root.fov = v.fov; if (v.quality !== undefined) root.quality = v.quality; if (v.invert !== undefined) root.invert = v.invert; if (v.calm !== undefined) root.calm = v.calm }
+            if (!root.lobbyIn) { root.lobbyIn = true; if (r.name) nameField.text = r.name; if (r.relay) { portField.text = String(r.relay.port || 47700); titleField.text = r.relay.title || ""; pubField.text = r.relay["public"] || "" } const v = r.view || {}; if (v.sens) root.sens = v.sens; if (v.fov) root.fov = v.fov; if (v.quality !== undefined) root.quality = v.quality; if (v.invert !== undefined) root.invert = v.invert; if (v.calm !== undefined) root.calm = v.calm; if (v.scale > 0.2 && v.scale <= 1) view.scale3d = v.scale }
             root.enter(r.state)
         })
     }
@@ -68,7 +68,7 @@ Item {
         if (!s || s === root.mode) return
         const was = root.mode; root.mode = s
         if (s === "playing") { root.note = ""; root.menuOpen = false; root.f = null; root.lookN = -99; root.rv = -1; root.roster = []; root.released(); root.want = 1; root.keysShown = true; keysTimer.restart(); root.forceActiveFocus() }
-        if (was === "playing") { root.f = null; root.menuOpen = false; root.chatting = false }
+        if (was === "playing") { root.board = false; root.keep(); root.f = null; root.menuOpen = false; root.chatting = false }
     }
     Timer { interval: root.mode === "playing" ? 2000 : 700; repeat: true; running: true; triggeredOnStart: true; onTriggered: root.poll() }
 
@@ -77,7 +77,7 @@ Item {
     property real sens: 1; property real fov: 95; property int quality: 0; property bool invert: false; property bool calm: false      // calm: less flashing; quality: 0 auto, 1 fast, 2 sharp
     property int want: 1; property int held: 0; property bool fire: false; property bool zap: false
     property bool menuOpen: false; onMenuOpenChanged: root.closing = false; property bool chatting: false; property bool board: false
-    readonly property bool handsOn: root.mode === "playing" && !root.menuOpen && !root.chatting && root.activeFocus && Qt.application.state === Qt.ApplicationActive
+    readonly property bool handsOn: root.film || root.mode === "playing" && !root.menuOpen && !root.chatting && root.activeFocus && Qt.application.state === Qt.ApplicationActive
     property bool holds: false                // the core holds the pointer for us
     property string tapeLine: ""; property bool film: false      // drawn by map/film.sh from a tape
     function released() { root.held = 0; root.board = false; root.fire = false; root.zap = false }
@@ -101,7 +101,7 @@ Item {
         if (e.key >= Qt.Key_1 && e.key <= Qt.Key_4) root.pickWeapon(e.key - Qt.Key_0)
         else if (e.key === Qt.Key_Q) root.nextWeapon(1)
         else if (e.key === Qt.Key_F || e.key === Qt.Key_E) root.zap = true
-        else if (e.key === Qt.Key_Tab) root.board = true
+        else if (e.key === Qt.Key_X) root.board = true
         else if (e.key === Qt.Key_J && root.f && root.f.net && root.f.net.path === "practice" && root.best !== "") root.act({ do: "join", id: root.best })
         else if (e.key === Qt.Key_C && root.lobby.match && root.lobby.match.code) { clip.text = root.lobby.match.code; clip.selectAll(); clip.copy(); clipDone.restart() }
         else if (e.key === Qt.Key_T || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { root.chatting = true; chatField.text = ""; chatField.forceActiveFocus() }
@@ -111,10 +111,12 @@ Item {
         if (root.mode !== "playing" || e.isAutoRepeat) return
         const b = root.bit(e.key); if (b) root.held &= ~b
         else if (e.key === Qt.Key_F || e.key === Qt.Key_E) root.zap = false
-        else if (e.key === Qt.Key_Tab) root.board = false
+        else if (e.key === Qt.Key_X) root.board = false
         e.accepted = true
     }
-    Keys.onTabPressed: function (e) { if (root.mode === "playing" && !root.menuOpen) { root.board = true; e.accepted = true } else e.accepted = false }
+    // Basecamp takes Tab to move the focus before a view sees the key, but hands it over to a Shortcut. That one
+    // has no "released", so Tab opens and closes the standings; X shows them while it's down.
+    Shortcut { sequence: "Tab"; enabled: root.mode === "playing" && !root.menuOpen && !root.chatting && root.activeFocus; onActivated: root.board = !root.board }
 
     // ---- the frame loop: one call in flight, the picture as soon as it's back
     property var f: null
@@ -157,7 +159,7 @@ Item {
     }
     // Sharpness follows what this machine can do. A smaller picture that isn't faster was for nothing (something
     // else is slow), so then it goes back and stays.
-    property real tried: 0; property int before: 0; property int settled: 0
+    property real tried: 0; property int before: 0; property int settled: 0; property bool climbing: true
     function pace() {
         if (root.quality === 2) { view.scale3d = 1; view.detail = 1; return }
         const top = root.quality === 1 ? 0.5 : 1
@@ -165,12 +167,12 @@ Item {
         else if (root.tried > 0) {
             if (root.fps < root.before * 1.12) { view.scale3d = root.tried; root.settled = 20 }
             root.tried = 0
-        } else if (root.fps < 48) { root.good = 0; if (view.scale3d > 0.3) { root.tried = view.scale3d; root.before = root.fps; view.scale3d = Math.max(0.3, view.scale3d * (root.fps < 30 ? 0.7 : 0.85)) } }
-        else if (root.fps >= 57 && ++root.good > 3) { root.good = 0; view.scale3d = Math.min(top, view.scale3d * 1.1) }
+        } else if (root.fps < 48) { root.good = 0; root.climbing = false; if (view.scale3d > 0.3) { root.tried = view.scale3d; root.before = root.fps; view.scale3d = Math.max(0.3, view.scale3d * (root.fps < 30 ? 0.7 : 0.85)) } }
+        else if (root.fps >= 57 && ++root.good > (root.climbing ? 0 : 3)) { root.good = 0; view.scale3d = Math.min(top, view.scale3d * (root.climbing ? 1.25 : 1.1)) }
         if (view.scale3d > top) view.scale3d = top
         view.detail = view.scale3d < 0.32 ? 0 : root.fps >= 57 && view.scale3d > 0.95 ? 2 : view.detail === 2 && root.fps >= 50 && view.scale3d > 0.9 ? 2 : 1
     }
-    function keep() { root.command({ do: "view", v: { sens: root.sens, fov: root.fov, quality: root.quality, invert: root.invert, calm: root.calm } }) }
+    function keep() { root.command({ do: "view", v: { sens: root.sens, fov: root.fov, quality: root.quality, invert: root.invert, calm: root.calm, scale: Math.round(view.scale3d * 100) / 100 } }) }
 
     Rectangle { anchors.fill: parent; color: root.cBg }
 
@@ -184,7 +186,7 @@ Item {
             id: view
             anchors.fill: parent
             visible: game.f !== null
-            scale3d: 0.6
+            scale3d: 0.7
             yaw: root.yaw; pitch: root.pitch; fov: root.fov - (game.f && game.f.w === 2 && root.fire ? 6 : 0)
             eyeX: game.f ? game.f.eye[0] : 0; eyeY: game.f ? game.f.eye[1] : 6; eyeZ: game.f ? game.f.eye[2] : 0
             players: game.f ? game.f.P : []; looks: game.f ? game.f.Q : []; shots: game.f ? game.f.S : []; blasts: game.f ? game.f.E : []; beams: game.f ? game.f.B : []
@@ -408,7 +410,7 @@ Item {
                     Text { text: root.lobby.match ? root.lobby.match.title : "Ohmageddon"; color: root.cText; font.pixelSize: 20; font.bold: true; Layout.fillWidth: true; elide: Text.ElideRight; textFormat: Text.PlainText }
                     Text { text: "The match goes on while this is open."; color: root.cSub; font.pixelSize: 13 }
                     CodeRow { visible: !!root.lobby.match; Layout.fillWidth: true }
-                    Text { text: "W A S D move · Space jump · mouse aim · left click fire\nright click or F taser · 1–4, Q or wheel weapon\nTab standings · T chat"; color: root.cSub; font.pixelSize: 13; lineHeight: 1.25; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                    Text { text: "W A S D move · Space jump · mouse aim · left click fire\nright click or F taser · 1–4, Q or wheel weapon\nTab or X standings · T chat"; color: root.cSub; font.pixelSize: 13; lineHeight: 1.25; Layout.fillWidth: true; wrapMode: Text.Wrap }
                     Slide { name: "Mouse speed"; lo: 0.2; hi: 3; value: root.sens; show: root.sens.toFixed(1); onMoved: function (v) { root.sens = Math.round(v * 10) / 10 } }
                     Slide { name: "Field of view"; lo: 70; hi: 120; value: root.fov; show: Math.round(root.fov) + "°"; onMoved: function (v) { root.fov = Math.round(v) } }
                     RowLayout { spacing: 6; Text { text: "Picture"; color: root.cText; font.pixelSize: 14; Layout.preferredWidth: 110 } Repeater { model: ["Auto", "Fast", "Sharp"]; Chip { required property string modelData; required property int index; text: modelData; on: root.quality === index; onClicked: { root.quality = index; root.pace(); root.keep() } } } }
