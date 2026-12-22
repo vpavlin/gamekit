@@ -107,7 +107,7 @@ Item {
     function enter(s) {
         if (!s || s === root.mode) return
         const was = root.mode; root.mode = s
-        if (s === "playing") { root.note = ""; root.menuOpen = false; root.f = null; root.rv = -1; root.roster = []; root.letGo(); root.keysShown = true; keysTimer.restart(); root.forceActiveFocus(); root.entered() }
+        if (s === "playing") { root.note = ""; root.menuOpen = false; root.f = null; root.rv = -1; root.roster = []; root.letGo(); root.keysShown = true; keysTimer.restart(); mouse.quiet = Date.now() + 700; mouse.wentAt = 0; root.forceActiveFocus(); root.entered() }
         if (was === "playing") { root.board = false; root.keep({}); root.f = null; root.menuOpen = false; root.chatting = false }
     }
     function keep(v) { root.kept = Object.assign({}, root.kept, v, { quality: root.quality, scale: Math.round(root.sharp * 100) / 100 }); root.command({ do: "view", v: root.kept }) }
@@ -123,7 +123,7 @@ Item {
     readonly property string freeMouse: "Wayland doesn't let this game hold the mouse, so the view keeps turning while the pointer is near the edge. For full mouse control, start Basecamp with QT_QPA_PLATFORM=xcb."
     property string tapeLine: ""; property bool film: false      // drawn from a tape (games/ohmageddon/map/film.sh)
     function letGo() { root.board = false; root.released() }
-    onHandsOnChanged: if (!handsOn) letGo()
+    onHandsOnChanged: { mouse.wentAt = 0; if (!handsOn) letGo() }
     onActiveFocusChanged: if (!activeFocus) letGo()
     Keys.onPressed: function (e) {
         if (root.mode !== "playing") return
@@ -155,8 +155,8 @@ Item {
         onTriggered: {
             const now = Date.now(); root.time += Math.min(0.1, frameTime); root.drawn++
             if (now - root.fpsAt >= 1000) { root.fps = Math.round(root.drawn * 1000 / (now - root.fpsAt)); root.drawn = 0; root.fpsAt = now; root.pace() }
-            if (root.mouseLook && !root.holds && root.handsOn && mouse.containsMouse) {        // no way to hold the pointer: near the edge, keep turning
-                const ex = mouse.mouseX / mouse.width * 2 - 1, ey = mouse.mouseY / mouse.height * 2 - 1, e = 0.72
+            if (root.mouseLook && !root.holds && root.handsOn && now > mouse.quiet && (mouse.containsMouse || now - mouse.wentAt < 4000)) {        // no way to hold the pointer: near the edge and just past it, keep turning
+                const ex = mouse.containsMouse ? mouse.mouseX / mouse.width * 2 - 1 : mouse.ox, ey = mouse.containsMouse ? mouse.mouseY / mouse.height * 2 - 1 : mouse.oy, e = 0.72
                 const tx = Math.abs(ex) > e ? (ex - Math.sign(ex) * e) / (1 - e) : 0, ty = Math.abs(ey) > e ? (ey - Math.sign(ey) * e) / (1 - e) : 0
                 if (tx || ty) root.turned(tx * frameTime * 1500, ty * frameTime * 700)
             }
@@ -207,12 +207,20 @@ Item {
             anchors.fill: parent
             hoverEnabled: root.mouseLook || root.hidePointer
             acceptedButtons: Qt.LeftButton | Qt.RightButton
-            cursorShape: (root.mouseLook || root.hidePointer) && root.handsOn ? Qt.BlankCursor : Qt.ArrowCursor
+            cursorShape: (root.mouseLook || root.hidePointer) && root.handsOn && !away ? Qt.BlankCursor : Qt.ArrowCursor
             property real lx: -1; property real ly: -1
+            property bool away: false              // also makes the cursor go blank again when it comes back: on Wayland it forgets
+            property real ox: 0; property real oy: 0; property double wentAt: 0      // past the edge: which way, since when
+            property double quiet: 0               // moving from the menu's button into the picture isn't aiming
+            onEntered: { lx = -1; if (away) again.restart() }
+            Timer { id: again; interval: 120; onTriggered: mouse.away = false }
             onPressed: function (e) { if (root.menuOpen) return; if (!root.activeFocus) { root.forceActiveFocus(); return } root.pressed(e.button) }
             onReleased: function (e) { root.lifted(e.button) }
-            onPositionChanged: function (e) { if (root.mouseLook && !root.holds && root.handsOn && lx >= 0) root.turned(e.x - lx, e.y - ly); lx = e.x; ly = e.y }
-            onExited: { lx = -1 }
+            onPositionChanged: function (e) { if (root.mouseLook && !root.holds && root.handsOn && lx >= 0 && Date.now() > quiet) root.turned(e.x - lx, e.y - ly); lx = e.x; ly = e.y }
+            onExited: {
+                const x = lx / width * 2 - 1, y = ly / height * 2 - 1; away = true; wentAt = Date.now()
+                ox = Math.abs(x) >= Math.abs(y) ? Math.sign(x) : Math.abs(x) > 0.72 ? x : 0; oy = Math.abs(y) > Math.abs(x) ? Math.sign(y) : Math.abs(y) > 0.72 ? y : 0; lx = -1
+            }
             onWheel: function (w) { if (root.handsOn) root.wheeled(w.angleDelta.y < 0 ? 1 : -1) }
         }
         // top right: what happened
