@@ -19,8 +19,9 @@ single-player game on [gamekit](../../README.md); every night is a new town, mad
 - **Endless**: no goal; the points are the score on the leaderboard. One proof for every four presents, and
   points stop while eight proofs are owed.
 
-The speed is `44 + 120·pace/(pace + 5400) + pace/400` units a tick (16 units = 1 px, 30 ticks a second): 1.6
-times the first speed after 45 seconds, 3.4 times after 6 minutes, and never done.
+The speed is `44 + 120·pace/(pace + 10800) + pace/400` units a tick (16 units = 1 px, 30 ticks a second): 1.5
+times the first speed after a minute, 3 times after six, and never done. Towers and factories come after the
+first twelve houses, geese after 25 seconds, and both get more frequent.
 
 | Path | What |
 |---|---|

@@ -9,6 +9,7 @@
 
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Window
 import QtQuick.Layouts
 import Logos.Theme
 import Logos.Controls
@@ -128,6 +129,14 @@ Item {
     Timer { interval: 650; repeat: true; running: root.counting > 0 && root.activeNow
         onTriggered: { root.counting--; if (root.counting === 0) { root._clock = 0; root.paused = false } } }
     onActiveNowChanged: if (!activeNow && root.screen === "play" && !root.quitting) root.pause(true)
+    // Basecamp doesn't tell a view that its tab went to the back: the view stays visible, active and focused,
+    // and is even drawn, but parked outside the desktop. So look where it is.
+    function onDesktop() {
+        const g = root.mapToGlobal(0, 0)
+        return g.x + root.width > Screen.virtualX && g.y + root.height > Screen.virtualY
+            && g.x < Screen.virtualX + Screen.desktopAvailableWidth && g.y < Screen.virtualY + Screen.desktopAvailableHeight
+    }
+    Timer { interval: 250; repeat: true; running: root.screen === "play" && !root.paused && !root.quitting; onTriggered: if (!root.onDesktop()) root.pause(true) }
     function claimMembership() {
         if (!root.info) return
         root.claim = { state: "asking", result: null }
@@ -577,8 +586,8 @@ Item {
                     color: c.state === "active" ? root.cOk : c.state === "failed" ? root.cBad : root.cSub
                     text: !root.claimable ? "This was a practice night: the network couldn't be reached, so it can't be claimed."
                         : c.state === "" ? "Claim your free <b>membership</b> for sending messages on Logos. Your night is flown again and every proof checked first."
-                        : c.state === "asking" ? "Your win is being checked. This takes a few minutes. Keep this screen open: a new game stops the claim."
-                        : c.state === "pending" ? "Checked, and your membership is requested. It can take several minutes to become active."
+                        : c.state === "asking" ? "Asking for your membership: your win is checked first. This takes a few minutes. Keep this screen open: a new game stops the claim."
+                        : c.state === "pending" ? "Requested. It can take several minutes until your membership is active." + (root.online ? "" : " You aren't connected right now: it can only go on once you are.")
                         : c.state === "active" ? "Your <b>membership</b> is active. Restart Basecamp to start using it."
                         : root.friendly(res.message || res.error || "The claim didn't go through.") }
                 RowLayout {

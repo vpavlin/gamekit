@@ -28,7 +28,7 @@ bool Params::fromJson(const json& j, Params& o) {
 Game::Game(const std::string& seedHex, const Params& params) : p(params) {
     rng.seed(seedHex);
     nextX_ = 220 * kU;   // open country first
-    birdIn_ = 420;
+    birdIn_ = 750;
     build();
 }
 
@@ -59,12 +59,12 @@ void Game::build() {
         House h{};
         h.id = nHouses_++;
         const int64_t r = rng.below(100);
-        const int64_t tall = 8 + pace / 300;                 // per cent each for factories and churches
+        const int64_t tall = 5 + pace / 400;                 // per cent each for factories and churches
         const int64_t lim = std::min<int64_t>(tall, 20);
         h.kind = r < lim ? kFactory : r < 2 * lim ? kChurch : r < 2 * lim + 10 ? kPark : r < 2 * lim + 10 + (90 - 2 * lim) / 2 ? kTownHouse : kCottage;
-        if (h.id < 4) h.kind = kCottage;
+        if (h.id < 4) h.kind = kCottage;        // an easy start
         const bool isTall = h.kind == kFactory || h.kind == kChurch;
-        if (isTall && sinceTall_ < 3) h.kind = kTownHouse;
+        if (isTall && (sinceTall_ < 3 || h.id < 12)) h.kind = kTownHouse;
         sinceTall_ = (h.kind == kFactory || h.kind == kChurch) ? 0 : sinceTall_ + 1;
         h.x = nextX_;
         const int64_t a = rng.below(37);
@@ -80,7 +80,7 @@ void Game::build() {
             h.top = h.wall + (h.ridge - h.wall) / 2 + (16 + d * 14 / 100) * kU;
             break;
         case kTownHouse:
-            h.w = (56 + a * 2 / 3) * kU; h.wall = (62 + b * 36 / 100) * kU; h.ridge = h.wall;
+            h.w = (56 + a * 2 / 3) * kU; h.wall = (54 + b * 32 / 100) * kU; h.ridge = h.wall;
             h.cx = h.x + (side ? h.w * 2 / 3 : h.w / 3);
             h.top = h.wall + (16 + d * 14 / 100) * kU;
             break;
@@ -205,7 +205,7 @@ std::string Game::step(int input, const std::vector<int64_t>& digests) {
     // Birds fly towards you; there are more of them the longer the night gets.
     for (auto& b : birds) b.x -= b.v;
     if (--birdIn_ <= 0) {
-        const int64_t every = std::max<int64_t>(36, 150 - pace / 60);
+        const int64_t every = std::max<int64_t>(36, 180 - pace / 60);
         const int64_t any = 96 + rng.below(158);
         // One in three comes at the height you fly at: no height is safe to stay at.
         const int64_t by = rng.below(3) == 0 ? std::max<int64_t>(96, y / kU) : any;

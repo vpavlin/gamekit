@@ -35,7 +35,7 @@ inline int makeInput(int dir, int64_t press) { return dir + 3 * (int)(press & (k
 // The sleigh.
 constexpr int64_t kStartY = 170 * kU, kMaxY = 252 * kU;
 constexpr int64_t kSleighHalf = 28 * kU, kSleighHalfH = 6 * kU;
-constexpr int64_t kSpeed0 = 44, kSpeedMore = 120, kPaceHalf = 5400;   // speed = 44 + 120 * pace / (pace + 5400) + pace / 400 per tick: quickly at first, and never done
+constexpr int64_t kSpeed0 = 44, kSpeedMore = 120, kPaceHalf = 10800;   // speed = 44 + 120 * pace / (pace + 10800) + pace / 400 per tick: quickly at first, and never done
 constexpr int kLives = 3;
 constexpr int64_t kShield = 75;          // ticks nothing hits you after a crash
 constexpr int64_t kCooldown = 6;         // ticks between two presents
