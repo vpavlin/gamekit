@@ -231,6 +231,36 @@
   ]
  },
  {
+  "game": "chimney",
+  "name": "chimney",
+  "version": "0.1.0",
+  "sha256": "75de5492885414dde433d605b069070aa085df1e836eed242db8ec0b39ce1390",
+  "source": "github.com/vpavlin/gamekit@c62f8ea4118eb91e4b56e323f68243c3215c15a9",
+  "from": "chimney-0.1.0.lgx",
+  "approved": "2026-12-23",
+  "dependencies": [
+   {
+    "name": "chimney_core",
+    "version": ">=0.1.0"
+   }
+  ]
+ },
+ {
+  "game": "chimney",
+  "name": "chimney_core",
+  "version": "0.1.0",
+  "sha256": "933c5808b03f54929cb81b0df42d44551bcf43c58b07a62f6088dcffe9431597",
+  "source": "github.com/vpavlin/gamekit@c62f8ea4118eb91e4b56e323f68243c3215c15a9",
+  "from": "chimney_core-0.1.0.lgx",
+  "approved": "2026-12-23",
+  "dependencies": [
+   {
+    "name": "delivery_module",
+    "version": ">=0.4.0"
+   }
+  ]
+ },
+ {
   "game": "grassroots",
   "name": "grassroots",
   "version": "0.4.1",
