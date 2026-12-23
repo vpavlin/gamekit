@@ -173,17 +173,17 @@
         "nixpkgs": "nixpkgs_147"
       },
       "locked": {
-        "lastModified": 1791300463,
-        "narHash": "sha256-KQElRndl9beZYz0Ci9MIjnhf1OLCIhDeea1X8Lbprqs=",
+        "lastModified": 1796934633,
+        "narHash": "sha256-wPbumb1NO2mMjnNld+Qm8J6UjYNUf0iq0DUGctxdvQU=",
         "owner": "vacp2p",
         "repo": "nim-libp2p",
-        "rev": "e111fe4847c7789e3ed3d6cc123bdac5e11ce525",
+        "rev": "7cf90923c835a2b65696dbf86f371a0bfc415ba4",
         "type": "github"
       },
       "original": {
         "owner": "vacp2p",
         "repo": "nim-libp2p",
-        "rev": "e111fe4847c7789e3ed3d6cc123bdac5e11ce525",
+        "rev": "7cf90923c835a2b65696dbf86f371a0bfc415ba4",
         "type": "github"
       }
     },
@@ -16719,18 +16719,18 @@
       },
       "locked": {
         "dir": "games/tarmacaroni/core",
-        "lastModified": 1797956347,
-        "narHash": "sha256-nQDg9UwY4N5zB6VdkmAHQk9CBdRy3sp341uf+FeBtBU=",
+        "lastModified": 1798014436,
+        "narHash": "sha256-WQVRFHcFHpT+Fl/ItuREz6wVSu28zTG+fd9wU6NvknM=",
         "owner": "vpavlin",
         "repo": "gamekit",
-        "rev": "508f84d1f6f3e68780f5cf4e94516b1487da3444",
+        "rev": "559dccc685278e5c45e2b8f35856519678c4e32f",
         "type": "github"
       },
       "original": {
         "dir": "games/tarmacaroni/core",
         "owner": "vpavlin",
         "repo": "gamekit",
-        "rev": "508f84d1f6f3e68780f5cf4e94516b1487da3444",
+        "rev": "559dccc685278e5c45e2b8f35856519678c4e32f",
         "type": "github"
       }
     }

@@ -3,7 +3,7 @@
 
   inputs = {
     logos-module-builder.url = "github:logos-co/logos-module-builder/0.3.1";
-    tarmacaroni_core.url = "github:vpavlin/gamekit/508f84d1f6f3e68780f5cf4e94516b1487da3444?dir=games/tarmacaroni/core";
+    tarmacaroni_core.url = "github:vpavlin/gamekit/559dccc685278e5c45e2b8f35856519678c4e32f?dir=games/tarmacaroni/core";
     tarmacaroni_core.inputs.logos-module-builder.follows = "logos-module-builder";
   };
 
