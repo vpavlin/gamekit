@@ -182,6 +182,8 @@ static void endless(int games) {
         CHECK(!gk::verifyScore(sp, Params().toJson(), oi.pow, msg, lookup).value("ok", false), "endless %d passed under the membership rules", i);
         json forged = msg; forged["score"] = pts + 5;
         CHECK(!gk::verifyScore(sp, ep, oi.pow, forged, lookup).value("ok", false), "endless %d: forged points passed", i);
+        // For the Arcade's check (arcade/core/test/check_msgs): the messages, with their beacon.
+        if (const char* f = getenv("SCORES_OUT")) std::ofstream(f, std::ios::app) << json{{"msg", msg}, {"beacon", {{"id", b.id}, {"hash", gk::toHex(b.hash, 32)}, {"ts", b.tsMs}}}}.dump() << "\n";
         printf("endless %d: %s at %lld s, %lld points\n", i, c.value("why", "").c_str(), (long long)(pl.ticks / kTickHz), (long long)pts);
     }
     Game g(gk::test::randomSeed(), Params::endlessDefaults());     // nobody proves anything
