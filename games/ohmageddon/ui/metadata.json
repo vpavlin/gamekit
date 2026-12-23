@@ -1,0 +1,29 @@
+{
+  "name": "ohmageddon",
+  "display_name": "Ohmageddon",
+  "icon": "icon.png",
+  "version": "0.1.3",
+  "type": "ui_qml",
+  "category": "games",
+  "description": "An electric arena shooter for up to eight: blaster, railgun, EMP and taser. See who's playing and join, or start a match and send friends a code. Real-time and peer to peer: straight between players when possible, through relays anyone can run when not. Built on gamekit, the Logos game SDK",
+  "view": "qml/Main.qml",
+  "dependencies": [
+    {
+      "name": "ohmageddon_core",
+      "version": ">=0.1.2"
+    }
+  ],
+  "nix": {
+    "packages": {
+      "build": [],
+      "runtime": []
+    },
+    "external_libraries": [],
+    "cmake": {
+      "find_packages": [],
+      "extra_sources": [],
+      "extra_include_dirs": [],
+      "extra_link_libraries": []
+    }
+  }
+}

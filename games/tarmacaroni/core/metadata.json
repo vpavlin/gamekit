@@ -1,0 +1,40 @@
+{
+  "name": "tarmacaroni_core",
+  "display_name": "Tarmacaroni Core",
+  "icon": "icon.png",
+  "version": "0.1.1",
+  "type": "core",
+  "interface": "universal",
+  "category": "games",
+  "description": "Tarmacaroni on gamekit (the Logos game SDK): toy-car races for up to eight over gamekit's real-time network (direct when possible, else through a relay found by Logos service discovery), with bots, and a relay of your own for other players",
+  "main": "tarmacaroni_core_plugin",
+  "dependencies": [],
+  "nix": {
+    "packages": {
+      "build": [
+        "libsodium",
+        "tinycbor"
+      ],
+      "runtime": [
+        "libsodium",
+        "tinycbor"
+      ]
+    },
+    "external_libraries": [
+      {
+        "name": "libp2p",
+        "vendor_path": "lib"
+      }
+    ],
+    "cmake": {
+      "find_packages": [],
+      "extra_sources": [],
+      "extra_include_dirs": [
+        "src",
+        "rt",
+        "lib"
+      ],
+      "extra_link_libraries": []
+    }
+  }
+}
