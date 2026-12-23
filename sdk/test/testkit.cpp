@@ -105,6 +105,14 @@ int run(const Spec& sp, const Options& o) {
             const auto bin = pl.rec.toBin();
             out.push_back({{"seed", pl.seed}, {"params", o.params}, {"record", toHex(bin.data(), bin.size())}, {"won", pl.won}, {"hash", pl.hash}});
         }
+        // The leaderboard's rules too, when they are others (an endless mode).
+        if (o.scoreParams.is_object() && !o.scoreParams.empty()) {
+            Options so = o;
+            so.params = o.scoreParams;
+            Played pl = play(sp, randomSeed(), so);
+            const auto bin = pl.rec.toBin();
+            out.push_back({{"seed", pl.seed}, {"params", so.params}, {"record", toHex(bin.data(), bin.size())}, {"won", pl.won}, {"hash", pl.hash}});
+        }
         const auto bin = last.rec.toBin();
         out.push_back({{"seed", last.seed}, {"params", o.params}, {"record", toHex(bin.data(), bin.size())}, {"won", true}, {"hash", last.hash}});
         std::ofstream(o.vectorsOut) << out.dump() << "\n";
@@ -215,9 +223,18 @@ int run(const Spec& sp, const Options& o) {
         CHECK(!verifyScore(sp, sparams, o.pow, bad, lookup).value("ok", true), "changed name accepted");
         bad = msg; bad["game"] = "not-" + sp.id;
         CHECK(!verifyScore(sp, sparams, o.pow, bad, lookup).value("ok", true), "another game's score accepted");
-        Record t = pl.rec; if (!t.inputs.empty()) t.inputs[t.inputs.size() / 2].second ^= 1;
-        bad = makeScore(sp, b, pk, sk, t, so.value("score", (int64_t)0), so.value("ticks", (int64_t)0), 1234, "x");
-        CHECK(!verifyScore(sp, sparams, o.pow, bad, lookup).value("ok", true), "a score whose record doesn't end there accepted");
+        // A changed input that changes the game, as in (3): one that doesn't is the same score, rightly taken.
+        Record t = pl.rec;
+        const json as = replay(sp, seedHex, sparams, pl.rec, true, nullptr);
+        bool changed = t.inputs.empty();
+        for (size_t k = t.inputs.size() / 2; k < t.inputs.size() && !changed; k++) {
+            Record u = pl.rec;
+            u.inputs[k].second ^= 1;
+            const json r = replay(sp, seedHex, sparams, u, true, nullptr);
+            if (!r.value("ok", false) || r.value("hash", 0u) != as.value("hash", 0u)) { t = u; changed = true; }
+        }
+        if (changed) bad = makeScore(sp, b, pk, sk, t, so.value("score", (int64_t)0), so.value("ticks", (int64_t)0), 1234, "x");
+        if (changed) CHECK(!verifyScore(sp, sparams, o.pow, bad, lookup).value("ok", true), "a score whose record doesn't end there accepted");
         printf("score: %lld %s, message %zu bytes\n", (long long)so.value("score", (int64_t)0), sp.scoreUnit.c_str(), msg.dump().size());
 
         auto bus = std::make_shared<LoopbackBus>();

@@ -1,0 +1,42 @@
+{
+  "name": "chimney_core",
+  "display_name": "Proof of Present Core",
+  "icon": "icon.png",
+  "version": "0.1.0",
+  "type": "core",
+  "interface": "universal",
+  "category": "games",
+  "description": "Proof of Present on gamekit (the Logos game SDK): the rules and the towns, the game loop and record, the proof of work for the delivered presents, the check of a finished game, the leaderboard (scores checked by replay, over Logos Delivery), and the RLN membership claim (produce_auth / verify_auth)",
+  "main": "chimney_core_plugin",
+  "dependencies": [
+    {
+      "name": "delivery_module",
+      "version": ">=0.4.0"
+    }
+  ],
+  "nix": {
+    "packages": {
+      "build": [
+        "libsodium",
+        "curl"
+      ],
+      "runtime": [
+        "libsodium",
+        "curl"
+      ]
+    },
+    "external_libraries": [],
+    "cmake": {
+      "find_packages": [],
+      "extra_sources": [],
+      "extra_include_dirs": [
+        "src",
+        "gk"
+      ],
+      "extra_link_libraries": []
+    }
+  },
+  "optional_dependencies": [
+    "rln_module"
+  ]
+}
