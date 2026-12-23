@@ -149,6 +149,7 @@ void Game::moveGifts() {
                         event(kDelivered, h.cx, h.top, pts, bull);
                         if (streak % kStreakSack == 0 && sack < kSackMax) { sack++; event(kBonus, h.cx, h.top); }
                         sack = std::min(sack, kSackMax);
+                        if (streak % kStreakLife == 0 && lives < kLives) { lives++; event(kMended, h.cx, h.top); }
                     }
                     break;
                 }
@@ -205,7 +206,9 @@ std::string Game::step(int input, const std::vector<int64_t>& digests) {
     for (auto& b : birds) b.x -= b.v;
     if (--birdIn_ <= 0) {
         const int64_t every = std::max<int64_t>(36, 150 - pace / 60);
-        const int64_t by = 96 + rng.below(146);
+        const int64_t any = 96 + rng.below(158);
+        // One in three comes at the height you fly at: no height is safe to stay at.
+        const int64_t by = rng.below(3) == 0 ? std::max<int64_t>(96, y / kU) : any;
         const int64_t bv = 10 + rng.below(16);
         birds.push_back({ids_++, x + kAhead, by * kU, bv});
         birdIn_ = every / 2 + rng.below(every);

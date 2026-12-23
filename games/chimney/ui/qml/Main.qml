@@ -179,19 +179,21 @@ Item {
              : w === "gave up" ? "You flew home." : w === "time is up" ? "The night is over." : "The game stopped: " + w
     }
     Timer { interval: 33; repeat: true; running: root.playing && root.activeNow && !root.paused; onTriggered: root.pump() }
-    FrameAnimation { running: root.activeNow; onTriggered: { root.tNow += Math.min(0.1, frameTime); root.advance() } }
+    FrameAnimation { running: root.activeNow && root.screen === "play" && !root.paused; onTriggered: { root.tNow += Math.min(0.1, frameTime); root.advance() } }
+    // The other screens only snow: 20 redraws a second are plenty (a full rate would keep a laptop's fan busy).
+    Timer { interval: 50; repeat: true; running: root.activeNow && root.screen !== "play"; onTriggered: { root.tNow += 0.05; root.advance() } }
     function advance() {
         const on = root.fr && root.screen === "play" && !root.paused
         root.dt = on ? Math.max(0, Math.min(5, (Date.now() - root._clock) / root.tickMs - root.fr.tick)) : (root.fr ? root.dt : 0)
         if (root.shake > 0) root.shake = Math.max(0, root.shake - 0.04)
-        if (!root.fr) root.idleX += 1.1                    // the start screen: the town drifts by
+        if (!root.fr) root.idleX += 3.3                    // the start screen: the town drifts by
     }
     property real idleX: 0
 
     function happened(e) {      // [id, what, x, y, points, bullseye]
         const w = e[1]
         if (w === 4) root.shake = 1
-        const text = w === 0 ? (e[4] > 0 ? "+" + e[4] : "proofs first…") + (e[5] ? " ✦" : "") : w === 1 ? "missed" : w === 2 ? "burnt!" : w === 3 ? "already served" : w === 4 ? "crash!" : "+1 present"
+        const text = w === 0 ? (e[4] > 0 ? "+" + e[4] : "proofs first…") + (e[5] ? " ✦" : "") : w === 1 ? "missed" : w === 2 ? "burnt!" : w === 3 ? "already served" : w === 4 ? "crash!" : w === 6 ? "sleigh mended ♥" : "+1 present"
         pops.append({ px: e[2], py: e[3], what: w, label: text, born: root.tNow })
         while (pops.count > 10) pops.remove(0)
     }
@@ -225,7 +227,7 @@ Item {
     readonly property real sleighX: Math.max(120 * s, width - 455 * s)       // the town is known 460 px ahead
     readonly property real v: fr ? fr.sleigh.v : 0
     readonly property real camX: fr ? (fr.sleigh.x + v * dt) / 16 : idleX    // the sleigh, world px
-    readonly property real flyY: fr ? Math.max(14, (fr.sleigh.y + fr.sleigh.vy * dt) / 16) : 246 + 5 * Math.sin(tNow * 1.3)
+    readonly property real flyY: fr ? Math.max(14, (fr.sleigh.y + fr.sleigh.vy * dt) / 16) : (groundY - cardBox.y * 0.5) / s - 3 + 4 * Math.sin(tNow * 1.3)      // on the start screen: over the card
     function sx(units) { return root.sleighX + (units / 16 - root.camX) * root.s }
     function sy(units) { return root.groundY - units / 16 * root.s }
 
@@ -297,7 +299,7 @@ Item {
             model: root.fr ? root.fr.gifts.length : 0
             Item {
                 required property int index
-                readonly property var g: root.fr && index < root.fr.gifts.length ? root.fr.gifts[index] : null
+                readonly property var g: root.fr && root.playing && index < root.fr.gifts.length ? root.fr.gifts[index] : null
                 visible: g !== null
                 x: g ? root.sleighX + (g[1] + (g[3] - root.v) * root.dt) / 16 * root.s : 0
                 y: g ? root.sy(g[2] + g[4] * root.dt - 2.5 * root.dt * root.dt) : 0
@@ -310,7 +312,7 @@ Item {
             model: root.fr ? root.fr.birds.length : 0
             Image {
                 required property int index
-                readonly property var b: root.fr && index < root.fr.birds.length ? root.fr.birds[index] : null
+                readonly property var b: root.fr && root.playing && index < root.fr.birds.length ? root.fr.birds[index] : null
                 visible: b !== null
                 source: "img/goose" + [0, 1, 2, 1][Math.floor(root.tNow * 9 + index) % 4] + ".png"; mipmap: true
                 width: 27 * root.s; height: 21 * root.s
@@ -326,8 +328,8 @@ Item {
             x: root.sleighX; y: root.groundY - root.flyY * root.s
             rotation: root.fr ? -Math.atan2(root.fr.sleigh.vy, root.v * 2.2 + 40) * 57.3 * 0.8 : -3 * Math.cos(root.tNow * 1.3)
             opacity: hurt && Math.floor(root.tNow * 9) % 2 ? 0.35 : 1
-            visible: root.screen !== "over"
-            Rectangle { visible: root.allDown; anchors.centerIn: parent; width: 110 * root.s; height: 46 * root.s; radius: height / 2; color: root.gold; opacity: 0.18 + 0.08 * Math.sin(root.tNow * 5) }
+            visible: root.fr ? root.screen !== "over" : cardBox.y > 34 * root.s
+            Image { visible: root.allDown; source: "img/glow.png"; width: 150 * root.s; height: 76 * root.s; x: -72 * root.s; y: -40 * root.s; opacity: 0.8 + 0.2 * Math.sin(root.tNow * 5) }
             Rectangle { x: -4 * root.s; y: 1.6 * root.s; width: 34 * root.s; height: Math.max(1, 0.8 * root.s); color: "#c9912b" }
             Image { source: "img/deer" + Math.floor(root.tNow * 7) % 2 + ".png"; width: 21 * root.s; height: 19.6 * root.s; x: 3 * root.s; y: -8.5 * root.s; mipmap: true }
             Image { source: "img/deer" + Math.floor(root.tNow * 7 + 1) % 2 + ".png"; width: 21 * root.s; height: 19.6 * root.s; x: 20 * root.s; y: -9.5 * root.s; mipmap: true }
@@ -363,10 +365,10 @@ Item {
                 required property string label
                 required property real born
                 readonly property real age: Math.min(1, (root.tNow - born) / 1.3)
-                readonly property bool good: what === 0 || what === 5
+                readonly property bool good: what === 0 || what >= 5
                 visible: age < 1 && root.fr !== null
                 x: Math.max(70 * root.s, root.sx(px)); y: root.sy(py)      // not over the edge: it is read after the chimney has passed
-                Text { anchors.horizontalCenter: parent.horizontalCenter; y: (what === 5 ? -52 : -34) * root.s - 22 * root.s * pop.age
+                Text { anchors.horizontalCenter: parent.horizontalCenter; y: (what === 6 ? -64 : what === 5 ? -52 : -34) * root.s - 22 * root.s * pop.age
                     text: pop.label; color: pop.good ? root.gold : "#ff9a92"; style: Text.Outline; styleColor: "#1a1433"; font.bold: true; font.pixelSize: (what === 0 ? 11 : 9) * root.s; opacity: 1 - pop.age * pop.age }
                 Repeater { model: pop.good && pop.what === 0 ? 8 : 0
                     Text { required property int index; text: "✦"; color: index % 2 ? "#fff3c4" : root.gold; font.pixelSize: 9 * root.s * (1 - pop.age * 0.6); opacity: 1 - pop.age
@@ -399,7 +401,8 @@ Item {
                 Rectangle { height: parent.height; radius: 4; color: root.gold; width: root.fr && root.fr.proofs.need ? parent.width * Math.min(1, root.fr.proofs.found / root.fr.proofs.need) : 0 } }
             Item { Layout.fillWidth: true; implicitHeight: 1 }
             Text { visible: hud.roomy; color: "#b9c4ee"; font.pixelSize: 12
-                text: !root.fr ? "" : (root.st.streak > 1 ? root.st.streak + " in a row  ·  " : "") + "speed ×" + (root.v / 44).toFixed(1) + "  ·  " + root.fr.proofs.found + (root.st.endless ? "" : " of " + root.fr.proofs.need) + " proofs" }
+                text: !root.fr ? "" : (root.st.streak > 1 ? root.st.streak + " in a row  ·  " : "") + "speed ×" + (root.v / 44).toFixed(1) + "  ·  " + root.fr.proofs.found + (root.st.endless ? "" : " of " + root.fr.proofs.need) + " proofs"
+                    + (root.st.endless && root.scores.entries && root.scores.entries.length ? "  ·  now #" + root.rankFor(root.st.points) : "") }
         }
     }
     // what the bar has no room for, when there is something to say
@@ -456,7 +459,7 @@ Item {
                     visible: root.screen === "start" || root.screen === "starting"
                     text: "Fly the sleigh over the town and drop presents down the chimneys. The night keeps getting <b>faster</b>.<br><br>"
                         + "<b>↑ ↓</b> change your height, <b>Space</b> drops a present. It keeps your speed as it falls, so let go early: the dotted line shows where it would go.<br><br>"
-                        + "The further it falls the more it is worth, and hits in a row multiply it, up to ×5. A miss breaks the row and costs the present; every fifth hit in a row finds a new one. "
+                        + "The further it falls the more it is worth, and hits in a row multiply it, up to ×5. A miss breaks the row and costs the present; every fifth hit in a row finds a new one, every tenth mends a crash. "
                         + "<font color='" + root.cBad + "'>Smoking chimneys</font> burn presents. Three crashes with roofs, towers or geese end the night." }
                 Text { Layout.fillWidth: true; color: root.cSub; font.pixelSize: 13; wrapMode: Text.Wrap; textFormat: Text.StyledText
                     visible: root.screen === "start"
@@ -508,41 +511,36 @@ Item {
     // ── the leaderboard: endless points, each replayed and checked by this copy of the game
     Rectangle {
         id: boardPanel
-        readonly property bool compact: root.screen === "play" || !root.boardBeside
-        readonly property int rows: compact ? 5 : 12
+        readonly property int rows: 12
         readonly property var net: root.scores.net && root.scores.net.light ? root.scores.net : null
-        visible: root.screen === "play" ? root.width >= 640 : root.boardBeside
-        x: compact ? parent.width - width - 14 : cardBox.x + cardBox.width + 16
-        y: compact ? 54 : (parent.height - height) / 2
-        width: compact ? 208 : 270; height: boardCol.implicitHeight + (compact ? 20 : 32); radius: compact ? 12 : 14
-        color: compact ? root.ink : root.cSurface; border.color: compact ? "#33ffffff" : root.cLine
-        readonly property color tText: compact ? "white" : root.cText
-        readonly property color tSub: compact ? "#dfe5ff" : root.cSub
-        readonly property color tFaint: compact ? "#9fabdc" : root.cFaint
+        visible: root.screen !== "play" && root.boardBeside      // not while flying: geese come from there
+        x: cardBox.x + cardBox.width + 16
+        y: (parent.height - height) / 2
+        width: 270; height: boardCol.implicitHeight + 32; radius: 14
+        color: root.cSurface; border.color: root.cLine
         ColumnLayout {
             id: boardCol
-            anchors { fill: parent; margins: boardPanel.compact ? 10 : 16 }
-            spacing: boardPanel.compact ? 3 : 6
+            anchors { fill: parent; margins: 16 }
+            spacing: 6
             RowLayout { spacing: 6
                 Rectangle { visible: boardPanel.net !== null; implicitWidth: 8; implicitHeight: 8; radius: 4; color: !boardPanel.net || boardPanel.net.light === "green" ? "#39d98a" : boardPanel.net.light === "red" ? "#ff5050" : "#ffa030" }
-                Text { color: boardPanel.tText; font.pixelSize: boardPanel.compact ? 14 : 16; font.bold: true; text: "Leaderboard" } }
-            Text { visible: !!boardPanel.net && boardPanel.net.light !== "green"; Layout.fillWidth: true; color: boardPanel.tFaint; font.pixelSize: 11; wrapMode: Text.Wrap; textFormat: Text.PlainText
-                text: boardPanel.net ? "Delivery: " + boardPanel.net.text + (boardPanel.net.fix && !boardPanel.compact ? ". " + boardPanel.net.fix.replace("press Reconnect", "press Reconnect in the Arcade") : "") : "" }
+                Text { color: root.cText; font.pixelSize: 16; font.bold: true; text: "Leaderboard" } }
+            Text { visible: !!boardPanel.net && boardPanel.net.light !== "green"; Layout.fillWidth: true; color: root.cFaint; font.pixelSize: 11; wrapMode: Text.Wrap; textFormat: Text.PlainText
+                text: boardPanel.net ? "Delivery: " + boardPanel.net.text + (boardPanel.net.fix ? ". " + boardPanel.net.fix.replace("press Reconnect", "press Reconnect in the Arcade") : "") : "" }
             Repeater {
                 model: root.scores.entries || []
                 delegate: RowLayout {
                     required property var modelData
                     Layout.fillWidth: true; spacing: 8; visible: modelData.rank <= boardPanel.rows
-                    Text { Layout.preferredWidth: 24; color: boardPanel.tFaint; font.pixelSize: 13; text: "#" + modelData.rank }
-                    Text { Layout.preferredWidth: 50; color: modelData.mine ? root.gold : boardPanel.tText; font.pixelSize: 14; font.bold: true; text: modelData.score }
-                    Text { Layout.fillWidth: true; color: modelData.mine ? root.gold : boardPanel.tSub; font.pixelSize: 12; textFormat: Text.PlainText; elide: Text.ElideRight; maximumLineCount: 1; text: modelData.name ? modelData.name : "anonymous" }
+                    Text { Layout.preferredWidth: 24; color: root.cFaint; font.pixelSize: 13; text: "#" + modelData.rank }
+                    Text { Layout.preferredWidth: 50; color: modelData.mine ? root.gold : root.cText; font.pixelSize: 14; font.bold: true; text: modelData.score }
+                    Text { Layout.fillWidth: true; color: modelData.mine ? root.gold : root.cSub; font.pixelSize: 12; textFormat: Text.PlainText; elide: Text.ElideRight; maximumLineCount: 1; text: modelData.name ? modelData.name : "anonymous" }
                 }
             }
-            Text { visible: !(root.scores.entries && root.scores.entries.length); color: boardPanel.tSub; font.pixelSize: 13; Layout.fillWidth: true; wrapMode: Text.Wrap
+            Text { visible: !(root.scores.entries && root.scores.entries.length); color: root.cSub; font.pixelSize: 13; Layout.fillWidth: true; wrapMode: Text.Wrap
                 text: root.scores.ok === undefined || root.scores.status === "starting" ? "Loading scores…" : "No scores yet. Be the first." }
             Text { visible: !!root.scores.myBest && root.scores.myBest.rank > boardPanel.rows; color: root.gold; font.pixelSize: 13; text: root.scores.myBest ? "You: #" + root.scores.myBest.rank + " with " + root.scores.myBest.score : "" }
-            Text { visible: root.screen === "play" && root.endless && !!root.st && !!(root.scores.entries && root.scores.entries.length); color: root.gold; font.pixelSize: 13; font.bold: true; text: root.st ? "Now: #" + root.rankFor(root.st.points) : "" }
-            Text { visible: !boardPanel.compact; Layout.fillWidth: true; color: boardPanel.tFaint; font.pixelSize: 11; wrapMode: Text.Wrap; text: "Points from endless nights. Every score is replayed before it's listed." }
+            Text { Layout.fillWidth: true; color: root.cFaint; font.pixelSize: 11; wrapMode: Text.Wrap; text: "Points from endless nights. Every score is replayed before it's listed." }
         }
     }
 }

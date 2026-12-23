@@ -54,6 +54,8 @@ svg("chute", 24, 18, '<path d="M1 11 C2 -2 22 -2 23 11 C20.6 9 18 9 16.2 11 C14 
 moon = "".join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#d8d3bd" opacity=".55"/>' for x, y, r in [(48, 50, 6), (66, 44, 3.4), (60, 66, 8), (44, 70, 3), (74, 60, 4)])
 svg("moon", 120, 120, f'<circle cx="60" cy="60" r="60" fill="url(#h)"/><circle cx="60" cy="60" r="27" fill="#fbf6dd"/>{moon}', 480,
     '<radialGradient id="h"><stop offset=".42" stop-color="#fff6cf" stop-opacity=".5"/><stop offset="1" stop-color="#fff6cf" stop-opacity="0"/></radialGradient>')
+svg("glow", 120, 60, '<ellipse cx="60" cy="30" rx="60" ry="30" fill="url(#h)"/>', 240,
+    '<radialGradient id="h"><stop offset="0" stop-color="#ffdf80" stop-opacity=".62"/><stop offset=".45" stop-color="#ffd76a" stop-opacity=".26"/><stop offset="1" stop-color="#ffd76a" stop-opacity="0"/></radialGradient>')
 svg("stars", 640, 300, "".join(f'<circle cx="{R.uniform(2,638):.1f}" cy="{R.uniform(0,1)**1.5*290+3:.1f}" r="{R.choice([.5,.6,.8,1.1]):.1f}" fill="{R.choice(["#fff","#cfe0ff","#ffeccc"])}" opacity="{R.uniform(.35,.95):.2f}"/>' for _ in range(150)), 1920)
 svg("aurora", 640, 200, "".join(f'<path d="{"M0 "+str(150-i*14)}' + "".join(f" L{x} {110 - i*13 + 26*math.sin(2*math.pi*x/640*(1+i%2)+i):.1f}" for x in range(0, 641, 20)) + "".join(f" L{x} {190 - i*13 + 18*math.sin(2*math.pi*x/640*(1+i%2)+i):.1f}" for x in range(640, -1, -20)) + f' Z" fill="url(#a{i%2})" opacity=".5"/>' for i in range(3)), 1280,
     grad("a0", [(0, "#46ffb0", 0), (.6, "#46ffb0", .4), (1, "#46ffb0", 0)]) + grad("a1", [(0, "#9a7bff", 0), (.6, "#9a7bff", .4), (1, "#9a7bff", 0)]))

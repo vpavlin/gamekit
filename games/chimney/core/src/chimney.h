@@ -41,6 +41,7 @@ constexpr int64_t kShield = 75;          // ticks nothing hits you after a crash
 constexpr int64_t kCooldown = 6;         // ticks between two presents
 constexpr int64_t kSack = 10, kSackMax = 12;
 constexpr int64_t kStreakSack = 5;       // every 5th delivery in a row finds one more present
+constexpr int64_t kStreakLife = 10;      // every 10th mends the sleigh: a life back
 constexpr int64_t kMultStep = 5, kMultMax = 5;   // x2 after 5 in a row, x3 after 10, ... x5
 
 // Presents.
@@ -76,7 +77,7 @@ struct House {
 struct Gift { int64_t id, x16, y, vx16, vy, from; };   // x in 1/16 unit; from: the height it was let go at
 struct Bird { int64_t id, x, y, v; };
 // What happened last, for the picture: one ring of recent events.
-enum What { kDelivered = 0, kMissed = 1, kBurnt = 2, kTwice = 3, kCrash = 4, kBonus = 5 };
+enum What { kDelivered = 0, kMissed = 1, kBurnt = 2, kTwice = 3, kCrash = 4, kBonus = 5, kMended = 6 };
 struct Event { int64_t id, tick, x, y; int what; int64_t points; bool bullseye; };
 
 class Game : public gk::Game {

@@ -9,17 +9,18 @@ single-player game on [gamekit](../../README.md); every night is a new town, mad
   way it would take now.
 - A hit is worth 10 points, one more for every 10 px it fell, 5 more in the very middle, 10 more for a
   factory's tall stack; hits in a row multiply it, up to ×5. So flying high pays, but it is harder to aim
-  and there are geese up there; flying low is easy until a tower or a factory stands in the way.
+  and no height is safe from the geese; flying low is easy until a tower or a factory stands in the way.
 - A miss costs the present and the row. The sack holds 12; every fifth hit in a row finds one more.
   A smoking chimney burns a present, and a house that has one doesn't want another. An empty sack ends the
-  night, and so do three crashes. A crash also slows the sleigh by a quarter of the pace it had.
+  night, and so do three crashes. A crash also slows the sleigh by a quarter of the pace it had. Ten hits in a
+  row mend one crash.
 - **For a membership**: 60 presents delivered *and proven*: every two ask for one proof of work, found
   while you fly. A win takes 60 s at least, about a minute and a half with a steady hand.
 - **Endless**: no goal; the points are the score on the leaderboard. One proof for every four presents, and
   points stop while eight proofs are owed.
 
-The speed is `44 + 120·pace/(pace + 5400) + pace/400` units a tick (16 units = 1 px, 30 ticks a second): 1.5
-times the first speed after 45 seconds, 3 times after 6 minutes, and never done.
+The speed is `44 + 120·pace/(pace + 5400) + pace/400` units a tick (16 units = 1 px, 30 ticks a second): 1.6
+times the first speed after 45 seconds, 3.4 times after 6 minutes, and never done.
 
 | Path | What |
 |---|---|

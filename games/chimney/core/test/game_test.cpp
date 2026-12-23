@@ -72,6 +72,16 @@ static void rules() {
         for (int i = 0; i < 80; i++) g.step(-1, {});
         CHECK(g.missed == 1 && g.streak == 0 && g.sack == kSack - 1, "a miss: %s", g.summary().dump().c_str());
     }
+    {   // the tenth in a row mends the sleigh, up to three lives
+        for (int64_t lives : {1, 3}) {
+            Game g = with(cottage(260));
+            const House h = g.houses[0];
+            g.lives = lives; g.streak = 9; g.sack = 3;
+            g.gifts.push_back({999, h.cx * 16, h.top + 10, 0, -20, h.top + 10});
+            g.step(-1, {});
+            CHECK(g.streak == 10 && g.lives == std::min<int64_t>(3, lives + 1) && g.sack == 5, "ten in a row: %lld lives, sack %lld", (long long)g.lives, (long long)g.sack);
+        }
+    }
     {   // a second present to the same house is lost
         Game g = dropAt(cottage(260));
         const int64_t cx = g.houses[0].cx;
@@ -98,6 +108,18 @@ static void rules() {
         done.delivered = done.p.goal;
         for (int i = 0; i < 400; i++) done.step(-1, {});
         CHECK(!done.over() && done.crashes == 0, "crashed after the last present");
+    }
+    {   // no height is safe to stay at, the ceiling least of all
+        for (int64_t at : {120, 180, 252}) {
+            int64_t hit = 0;
+            for (int i = 0; i < 20; i++) {
+                Game g(gk::test::randomSeed(), Params::endlessDefaults());
+                g.y = at * kU;
+                for (int t = 0; t < 2700; t++) { g.houses.clear(); g.lives = 9; g.step(-1, {}); if (g.sack == 0) g.sack = 1; }
+                hit += g.crashes;
+            }
+            CHECK(hit > 40, "geese at %lld px: %lld crashes in 20 nights of 90 s", (long long)at, (long long)hit);
+        }
     }
     {   // it only gets faster
         Game g = with(cottage(4000));
