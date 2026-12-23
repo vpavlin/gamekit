@@ -5,17 +5,17 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1791300463,
-        "narHash": "sha256-KQElRndl9beZYz0Ci9MIjnhf1OLCIhDeea1X8Lbprqs=",
+        "lastModified": 1796934633,
+        "narHash": "sha256-wPbumb1NO2mMjnNld+Qm8J6UjYNUf0iq0DUGctxdvQU=",
         "owner": "vacp2p",
         "repo": "nim-libp2p",
-        "rev": "e111fe4847c7789e3ed3d6cc123bdac5e11ce525",
+        "rev": "7cf90923c835a2b65696dbf86f371a0bfc415ba4",
         "type": "github"
       },
       "original": {
         "owner": "vacp2p",
         "repo": "nim-libp2p",
-        "rev": "e111fe4847c7789e3ed3d6cc123bdac5e11ce525",
+        "rev": "7cf90923c835a2b65696dbf86f371a0bfc415ba4",
         "type": "github"
       }
     },

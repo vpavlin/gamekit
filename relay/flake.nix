@@ -4,9 +4,9 @@
   # libp2p comes prebuilt from Logos' cache (building it takes half an hour).
   nixConfig = {
     extra-substituters = [ "https://cache.nix.logos.co/public" ];
-    extra-trusted-public-keys = [ "public:l4HrXgL4nw246+LBh2SOJyhz64BoGegOYLheT/iIAPU=" ];
+    extra-trusted-public-keys = [ "public:zaDAOkd+E3cQyFm9J7qejQYd9HoLJc1SJvnk68hNWeI=" ];
   };
-  inputs.libp2p.url = "github:vacp2p/nim-libp2p/e111fe4847c7789e3ed3d6cc123bdac5e11ce525";   # what Basecamp 0.4.2's libp2p_module uses
+  inputs.libp2p.url = "github:vacp2p/nim-libp2p/7cf90923c835a2b65696dbf86f371a0bfc415ba4";   # what libp2p_module 2.0.0 uses
   inputs.nixpkgs.follows = "libp2p/nixpkgs";
 
   outputs = { self, nixpkgs, libp2p }:

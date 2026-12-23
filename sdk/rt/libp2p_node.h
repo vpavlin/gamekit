@@ -1,8 +1,8 @@
 #pragma once
 // gamekit's own small libp2p node, for service discovery only. It speaks to discovery.h in the same calls
-// as Basecamp's libp2p_module, over the same library, and exists for two reasons: a lookup for a rare
-// service takes 20 to 40 seconds and the module (1.1.2) gives up on it after 10; and the module has one
-// node and answers one call at a time, so our waiting would hold up everybody else's.
+// as Basecamp's libp2p_module, over the same library, and exists for one reason: the module answers one call
+// at a time, so a search of ten seconds holds up everybody else's calls (logos-libp2p-module#149, measured with
+// 1.1.2 and 2.0.0). Once that's solved, a game can depend on the module and hand its calls to Discovery instead.
 #include "discovery.h"
 #include <memory>
 

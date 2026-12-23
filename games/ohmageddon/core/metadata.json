@@ -10,8 +10,31 @@
   "main": "ohmageddon_core_plugin",
   "dependencies": [],
   "nix": {
-    "packages": { "build": ["libsodium", "tinycbor"], "runtime": ["libsodium", "tinycbor"] },
-    "external_libraries": [{ "name": "libp2p", "vendor_path": "lib" }],
-    "cmake": { "find_packages": [], "extra_sources": [], "extra_include_dirs": ["src", "rt", "lib"], "extra_link_libraries": [] }
+    "packages": {
+      "build": [
+        "libsodium",
+        "tinycbor"
+      ],
+      "runtime": [
+        "libsodium",
+        "tinycbor"
+      ]
+    },
+    "external_libraries": [
+      {
+        "name": "libp2p",
+        "vendor_path": "lib"
+      }
+    ],
+    "cmake": {
+      "find_packages": [],
+      "extra_sources": [],
+      "extra_include_dirs": [
+        "src",
+        "rt",
+        "lib"
+      ],
+      "extra_link_libraries": []
+    }
   }
 }

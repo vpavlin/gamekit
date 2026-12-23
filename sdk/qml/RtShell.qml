@@ -426,7 +426,7 @@ Item {
                         ColumnLayout {      // nobody yet
                             visible: root.lobby.rooms.length === 0; Layout.fillWidth: true; Layout.topMargin: 14; Layout.bottomMargin: 14; spacing: 6
                             Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: root.found ? "Nobody is playing right now." : root.longWait ? "Still no connection to other players" : "Finding other players…"; color: root.cText; font.pixelSize: 15 }
-                            Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; color: root.cSub; font.pixelSize: 13; text: root.lobby.relaysUp > 0 ? "Start one: it shows up here for everyone, and " + root.meanwhile + " until somebody joins." : root.longWait ? "Check that you're online. It keeps trying." : "The first time this takes a minute or two. Practise meanwhile: we'll tell you when a " + root.word + " is open." }
+                            Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; color: root.cSub; font.pixelSize: 13; text: root.lobby.relaysUp > 0 ? "Start one: it shows up here for everyone, and " + root.meanwhile + " until somebody joins." : root.longWait ? "Check that you're online. It keeps trying." : "The first time this takes a little while. Practise meanwhile: we'll tell you when a " + root.word + " is open." }
                         }
                     }
                 }

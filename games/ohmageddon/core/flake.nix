@@ -4,12 +4,12 @@
   # libp2p comes prebuilt from Logos' own cache (what their libp2p_module ships); building it takes half an hour.
   nixConfig = {
     extra-substituters = [ "https://cache.nix.logos.co/public" ];
-    extra-trusted-public-keys = [ "public:l4HrXgL4nw246+LBh2SOJyhz64BoGegOYLheT/iIAPU=" ];
+    extra-trusted-public-keys = [ "public:zaDAOkd+E3cQyFm9J7qejQYd9HoLJc1SJvnk68hNWeI=" ];
   };
 
   inputs = {
     logos-module-builder.url = "github:logos-co/logos-module-builder/0.3.1";
-    libp2p.url = "github:vacp2p/nim-libp2p/e111fe4847c7789e3ed3d6cc123bdac5e11ce525";
+    libp2p.url = "github:vacp2p/nim-libp2p/7cf90923c835a2b65696dbf86f371a0bfc415ba4";
   };
 
   outputs = inputs@{ logos-module-builder, libp2p, ... }:

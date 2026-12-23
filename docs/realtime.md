@@ -18,7 +18,9 @@ don't. `games/ohmageddon` uses all of it.
 ## How a match comes together
 
 1. **Relays** are found through Logos service discovery (`/gamekit/relay/1`), in the same house (a broadcast),
-   or by address. Found ones are remembered. The first time takes a minute or two, later starts are instant.
+   or by address. Found ones are remembered. The first time usually takes 10 to 20 seconds, later starts are instant.
+   A relay's announcement is a signed record at Logos' discovery nodes (`/logos/service-discovery/1.0.0`, libp2p over TCP),
+   with its address inside. Matches and games never go that way.
 2. **The host** opens a room on up to three nearby relays and repeats it every 2 s. A room's id is a hash of
    the host's key and the game, so nobody else can take it.
 3. **A player** lists the rooms and joins one. The relay links the two and tells each where the other is.

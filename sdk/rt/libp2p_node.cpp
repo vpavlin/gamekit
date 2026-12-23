@@ -52,8 +52,8 @@ struct P2p {
         return fut.get();
     }
     Reply create(const json& c) {
-        Libp2pConfig g; memset(&g, 0, sizeof g); g.logLevel = LOG_LEVEL_FATAL; g.mountKad = true; g.mountServiceDiscovery = true; g.serviceDiscoveryMode = server ? SERVICE_DISCOVERY_MODE_SERVER : SERVICE_DISCOVERY_MODE_CLIENT; g.serviceDiscoveryDisableXprPublishing = !server;
-        g.muxer = MUXER_TYPE_MPLEX; g.transport = TRANSPORT_TYPE_TCP; g.maxConnections = 200; g.maxIn = 60; g.maxOut = 140; g.maxConnsPerPeer = 2;
+        Libp2pConfig g; memset(&g, 0, sizeof g); g.logLevel = LOG_LEVEL_FATAL; g.mountKad = true; g.serviceDiscovery.mount = true; g.serviceDiscovery.mode = server ? SERVICE_DISCOVERY_MODE_SERVER : SERVICE_DISCOVERY_MODE_CLIENT; g.serviceDiscovery.disableXprPublishing = !server;
+        g.muxer = MUXER_TYPE_MPLEX; g.transports = TRANSPORT_TCP; g.maxConnections = 200; g.maxIn = 60; g.maxOut = 140; g.maxConnsPerPeer = 2;
         std::vector<std::string> keep; keep.reserve(200); auto str = [&](const std::string& s) { keep.push_back(s); return nimffi_str(keep.back().c_str()); };
         std::string at = c["addrs"][0].get<std::string>(); if (const size_t z = at.find("/0.0.0.0/"); z != std::string::npos) if (const std::string me = outgoing(); !me.empty()) at.replace(z + 1, 7, me);
         NimFfiStr listen = str(at); g.addrs.data = &listen; g.addrs.len = 1; g.dnsResolver = str("1.1.1.1:53"); g.natExplicitIp = str("");
@@ -74,7 +74,7 @@ Discovery::Call libp2pNode(bool server) {
         else if (m == "discoRegisterInterest") { const std::string s = a[0]; r = n->wait([&](void* b) { return libp2p_ctx_service_disco_register_interest(n->ctx, nimffi_str(s.c_str()), onBool, b); }, ms); }
         else if (m == "discoStopAdvertising") { const std::string s = a[0]; r = n->wait([&](void* b) { return libp2p_ctx_service_disco_stop_advertising(n->ctx, nimffi_str(s.c_str()), onBool, b); }, ms); }
         else if (m == "discoStartAdvertising") { const std::string s = a[0], d = a[1]; StartAdvertisingRequest q; memset(&q, 0, sizeof q); q.serviceId = nimffi_str(s.c_str()); q.serviceData = bytes(d); r = n->wait([&](void* b) { return libp2p_ctx_service_disco_start_advertising(n->ctx, &q, onBool, b); }, ms); }
-        else if (m == "discoLookup") { const std::string s = a[0]; LookupRequest q; memset(&q, 0, sizeof q); q.serviceId = nimffi_str(s.c_str()); r = n->wait([&](void* b) { return libp2p_ctx_service_disco_lookup(n->ctx, &q, onRecords, b); }, std::max(ms, 90000)); }
+        else if (m == "discoLookup") { const std::string s = a[0]; LookupRequest q; memset(&q, 0, sizeof q); q.serviceId = nimffi_str(s.c_str()); q.timeoutMs = 60000; r = n->wait([&](void* b) { return libp2p_ctx_service_disco_lookup(n->ctx, &q, onRecords, b); }, 65000); }
         else r.error = "unknown call " + m;
         return {{"success", r.ok}, {"value", r.value}, {"error", r.error}};
     };
