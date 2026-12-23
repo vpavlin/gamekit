@@ -449,7 +449,7 @@ Item {
             ScrollBar.vertical: ScrollBar { policy: parent.contentHeight > parent.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
             ColumnLayout {
                 id: card
-                width: parent.width
+                width: cardBox.width - 44 - (implicitHeight > root.height - 68 ? 16 : 0)      // room for the scroll bar when there is one
                 spacing: 12
                 readonly property var res: root.fr && root.fr.check ? root.fr.check.result : null
                 readonly property var sum: res && res.summary ? res.summary : null
