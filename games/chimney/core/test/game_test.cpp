@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <sodium.h>
 
 using namespace chimney;
@@ -101,7 +102,7 @@ static void rules() {
         Game g = with(wall);
         g.streak = 9; g.pace = 4000;
         for (int i = 0; i < 40; i++) g.step(-1, {});
-        CHECK(g.crashes == 1 && g.lives == kLives - 1 && g.streak == 0 && g.pace < 3100, "a crash: %lld crashes, pace %lld", (long long)g.crashes, (long long)g.pace);
+        CHECK(g.crashes == 1 && g.lives == kLives - 1 && g.streak == 0 && g.pace < 3100 && !g.events.empty() && g.events.back().what == kCrash && g.events.back().points == kTownHouse, "a crash: %lld crashes, pace %lld", (long long)g.crashes, (long long)g.pace);
         for (int i = 0; i < 400 && !g.over(); i++) g.step(-1, {});
         CHECK(g.over() && g.why() == "crashed" && g.lives == 0, "three crashes: %s", g.why().c_str());
         Game done = with(wall);                      // all delivered: nothing hits you while the proofs finish
@@ -209,6 +210,30 @@ static void claimSize() {
     printf("claim: %d of 6 won, the largest record %zu bytes of %zu\n", won, worst, gk::kMaxClaimBytes);
 }
 
+// More games for the WASM comparison (after the test kit's own): an endless night to the very last tick,
+// and rules at the edge of what Params take.
+static void longVectors(const char* path) {
+    json all;
+    { std::ifstream f(path); all = json::parse(f); }
+    const gk::Spec sp = spec();
+    auto add = [&](const json& params, const std::function<bool(const gk::test::Played&)>& good, const char* what) {
+        gk::test::Options o; o.bot = bot; o.botEvery = kBotEvery; o.params = params; o.pow = gk::Pow{3, 64};
+        for (int i = 0; i < 40; i++) {
+            const gk::test::Played pl = gk::test::play(sp, gk::test::randomSeed(), o);
+            if (!good(pl)) continue;
+            const auto bin = pl.rec.toBin();
+            all.push_back({{"seed", pl.seed}, {"params", params}, {"record", gk::toHex(bin.data(), bin.size())}, {"won", pl.won}, {"hash", pl.hash}});
+            printf("vector: %s, %lld ticks, %zu bytes\n", what, (long long)pl.ticks, bin.size());
+            return;
+        }
+        CHECK(false, "no %s game in 40 tries", what);
+    };
+    add(Params::endlessDefaults().toJson(), [](const gk::test::Played& p) { return p.ticks == Params::endlessDefaults().maxTicks; }, "a whole endless night");
+    add({{"endless", true}, {"chunk", 1}, {"maxTicks", 1000000}}, [](const gk::test::Played& p) { return p.ticks > 20000; }, "an endless night without a clock");
+    add({{"goal", 700}, {"chunk", 1}, {"minTicks", 0}, {"maxTicks", 1000000}}, [](const gk::test::Played& p) { return p.won; }, "seven hundred presents");
+    std::ofstream(path) << all.dump() << "\n";
+}
+
 static void smokeHost() {
     auto h = makeHost();
     json c = json::parse(h->newGame("{\"practice\":true}"));
@@ -246,6 +271,7 @@ int main(int argc, char** argv) {
     endless(4);
     claimSize();
     smokeHost();
+    if (!o.vectorsOut.empty()) longVectors(o.vectorsOut.c_str());
     printf("%s (%d checks, %d failures)\n", fails ? "FAILED" : "ok", checks, fails);
     return fails ? 1 : 0;
 }

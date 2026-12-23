@@ -107,10 +107,10 @@ void Game::build() {
 }
 
 // A crash costs a life, the streak and a quarter of the pace; nothing hits the sleigh for a while.
-void Game::crash(int64_t ex, int64_t ey) {
+void Game::crash(int64_t ex, int64_t ey, int into) {
     lives--; crashes++; streak = 0; shield = kShield;
     pace -= pace / 4;
-    event(kCrash, ex, ey);
+    event(kCrash, ex, ey, into);
     if (lives <= 0) { over_ = true; why_ = "crashed"; }
 }
 
@@ -221,7 +221,7 @@ std::string Game::step(int input, const std::vector<int64_t>& digests) {
         for (const auto& h : houses) {
             if (h.x > x + kSleighHalf || h.x + h.w < x - kSleighHalf) continue;
             for (int64_t off = -kSleighHalf; off <= kSleighHalf && shield == 0; off += 7 * kU)
-                if (y - kSleighHalfH < solidAt(h, x + off)) crash(x + off, y);
+                if (y - kSleighHalfH < solidAt(h, x + off)) crash(x + off, y, h.kind);
             if (shield) break;
         }
     }
@@ -230,7 +230,7 @@ std::string Game::step(int input, const std::vector<int64_t>& digests) {
             if (iabs(birds[i].x - x) < kSleighHalf + 5 * kU && iabs(birds[i].y - y) < kSleighHalfH + 5 * kU) {
                 const int64_t bx = birds[i].x, by = birds[i].y;
                 birds.erase(birds.begin() + (long)i);
-                crash(bx, by);
+                crash(bx, by, kGoose);
                 break;
             }
     }

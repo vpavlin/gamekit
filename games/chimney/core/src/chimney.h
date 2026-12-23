@@ -55,6 +55,8 @@ constexpr int64_t kAhead = 460 * kU, kBehind = 170 * kU;
 // always cost its work.
 constexpr size_t kOwedMax = 8;
 
+// The params are the checker's own (the gifter's entry, the board's): a claim or a score message carries
+// none, and must never bring any, or a player could choose a cheap goal.
 struct Params {
     int64_t goal = 60, chunk = 2, minTicks = 1800, maxTicks = 12600;
     bool endless = false;
@@ -64,7 +66,7 @@ struct Params {
     static bool fromJson(const nlohmann::json& j, Params& out);
 };
 
-enum Kind { kCottage = 0, kTownHouse = 1, kFactory = 2, kChurch = 3, kPark = 4 };
+enum Kind { kCottage = 0, kTownHouse = 1, kFactory = 2, kChurch = 3, kPark = 4, kGoose = 5 };   // a goose is only something to crash into
 struct House {
     int64_t id, x, w;        // left edge, width
     int kind;
@@ -78,7 +80,7 @@ struct Gift { int64_t id, x16, y, vx16, vy, from; };   // x in 1/16 unit; from: 
 struct Bird { int64_t id, x, y, v; };
 // What happened last, for the picture: one ring of recent events.
 enum What { kDelivered = 0, kMissed = 1, kBurnt = 2, kTwice = 3, kCrash = 4, kBonus = 5, kMended = 6 };
-struct Event { int64_t id, tick, x, y; int what; int64_t points; bool bullseye; };
+struct Event { int64_t id, tick, x, y; int what; int64_t points; bool bullseye; };   // points: for a crash, the Kind hit
 
 class Game : public gk::Game {
 public:
@@ -117,7 +119,7 @@ private:
     int64_t nextX_ = 0, nHouses_ = 0, sinceTall_ = 0, birdIn_ = 0, ids_ = 0, owed_ = 0;
     void build();
     void moveGifts();
-    void crash(int64_t cx, int64_t cy);
+    void crash(int64_t cx, int64_t cy, int into);
     void event(int what, int64_t ex, int64_t ey, int64_t pts = 0, bool bull = false);
 };
 

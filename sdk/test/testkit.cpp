@@ -223,15 +223,15 @@ int run(const Spec& sp, const Options& o) {
         CHECK(!verifyScore(sp, sparams, o.pow, bad, lookup).value("ok", true), "changed name accepted");
         bad = msg; bad["game"] = "not-" + sp.id;
         CHECK(!verifyScore(sp, sparams, o.pow, bad, lookup).value("ok", true), "another game's score accepted");
-        // A changed input that changes the game, as in (3): one that doesn't is the same score, rightly taken.
+        // A changed input that changes the score: one that doesn't (steering into a wall, a last move
+        // nothing depends on) is the same score, rightly taken.
         Record t = pl.rec;
-        const json as = replay(sp, seedHex, sparams, pl.rec, true, nullptr);
         bool changed = t.inputs.empty();
         for (size_t k = t.inputs.size() / 2; k < t.inputs.size() && !changed; k++) {
             Record u = pl.rec;
             u.inputs[k].second ^= 1;
-            const json r = replay(sp, seedHex, sparams, u, true, nullptr);
-            if (!r.value("ok", false) || r.value("hash", 0u) != as.value("hash", 0u)) { t = u; changed = true; }
+            const json r = scoreOf(sp, seedHex, sparams, u);
+            if (!r.value("ok", false) || r["score"] != so["score"] || r["ticks"] != so["ticks"]) { t = u; changed = true; }
         }
         if (changed) bad = makeScore(sp, b, pk, sk, t, so.value("score", (int64_t)0), so.value("ticks", (int64_t)0), 1234, "x");
         if (changed) CHECK(!verifyScore(sp, sparams, o.pow, bad, lookup).value("ok", true), "a score whose record doesn't end there accepted");
