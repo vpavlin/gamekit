@@ -1,7 +1,7 @@
 {
  "t": "gamekit-arcade-index",
  "v": 1,
- "seq": 10,
+ "seq": 11,
  "proposeLink": "whisperbox://form?id=form-6d357a61&by=0x32c4a28b54b3bc24fa82e6b5facf1fcd248f40aa",
  "games": [
   {
@@ -219,7 +219,7 @@
      }
     }
    ],
-   "membership": false,
+   "membership": true,
    "category": "Arcade"
   }
  ]
