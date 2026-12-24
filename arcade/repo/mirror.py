@@ -46,7 +46,6 @@ def names_of(game):
     if game == "arcade": return {"arcade", "arcade_core"}
     if game == "whisperbox": return {"whisperbox_core", "whisperbox_respond"}   # opens the "propose a game" form; the same files as its own release
     if game in ("ohmageddon", "tarmacaroni"): return {game, game + "_core"}   # real-time: no replayable scores, so no verifier and not in the signed directory yet
-    if game == "chimney": return {game, game + "_core"}   # until its entry in the signed directory (Proof of Present; follows the packages)
     for g in json.load(open(os.path.join(HERE, "..", "index", "games.json")))["games"]:
         if g["id"] == game: return {g["app"], g["core"]}
     die(f"{game} isn't in ../index/games.json: list it there first")

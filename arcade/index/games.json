@@ -1,7 +1,7 @@
 {
  "t": "gamekit-arcade-index",
  "v": 1,
- "seq": 9,
+ "seq": 10,
  "proposeLink": "whisperbox://form?id=form-6d357a61&by=0x32c4a28b54b3bc24fa82e6b5facf1fcd248f40aa",
  "games": [
   {
@@ -184,6 +184,43 @@
    ],
    "membership": true,
    "category": "Puzzle"
+  },
+  {
+   "id": "chimney",
+   "name": "Proof of Present",
+   "app": "chimney",
+   "core": "chimney_core",
+   "tagline": "Drop presents down the chimneys, faster and faster",
+   "blurb": "Santa's sleigh flies over a snowy town made from public randomness. Drop presents down the chimneys, let go early, and mind the towers and the geese. The further a present falls the more it's worth, and hits in a row multiply it. Deliver sixty, proven with proof of work, to claim an RLN membership; in endless mode your points are your score.",
+   "controls": "↑/↓ height, Space drops a present, L aim line, P pause",
+   "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAMAAABrrFhUAAAACXBIWXMAAAAAAAAAAQCEeRdzAAADAFBMVEUAAAAaI10cJWAcJWEdJWEdJmEfKGYlLGklLW0pMXUqHBowN380O4c2PYk5P448KTQ8QpI9Q3Q9RHQ9RJQ+RZc/RZRBR5tCSHxESnxESqBFSn5FS4FGS6JJToVOUo1O0ppQwI1RI0BRVpJVV4pXaqlbMCBbTGdkDRhmqn1pp/5qSUVwZG9wsdR34rN6eYJ+LSWAWjKFXjmIjbaKOz6LYzmPFyWRaT2SbkKVGyiaOzacHyufb0OnJC+nd1eqZDerfkiss9+zKjW1Tz62hVS2sJy6vrW7gIXJjyzKdC/QMDzRzuXWZVzYPEXYmSvanTHao0Dk3MTl5vLmt13nw5TrhH/u8//z3cH0yZf6357788/79Or878j90dv+a3j///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////8A/wDkbXYHAAABAHRSTlP///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////8AU/cHJQAAEABJREFUeJztnftf2kjbxv3s7lO1atXdh9rWQlUQrFRYw1oU4ZWzCLRioXig7f//X/DOIZNMZibJTI76rNcPLYfA3Nc3933PJAFZmKvqj98esf5QtrOgsO1vv8ftT05//BYCgD9+f2KSzQU5AP95kgoKQNw+/CgAAHFb8KnffQKIO/4g5ANA3KEHJY8A4g47SHkBEHfMwUoZwIu4I4Z6sbi4tLxp0fLS4qK32NQABOxEXS8WGecMBw8UVAC8iFfsbreBsKT4tvIAQnElKec9L8gEBckCCMubhJTc6wxU3l8GQFje3LW4+acnbcqnAd8IOAAhGnTWkkf7CIF8O3ADEKJDRy37sI8QSFeCM4AwPTrIr30lBI8PgNfa5xCwhbCYTgvagxOASPwyCso+QmDxu1i/uam7EViI2/9ycPah6IVB+gYoLRjTDkBkpk0FufuxqCSwBfBCDCAy16YC3v1YRjO0K4EXNIFAAKT7fSFoFwW/+7GMJBA3QSgRAK/ugfo3N331Vy2FYx/KfUbkAXjwbcgTAJn030oXtHZnNBpNZ7Mp+K/T1grprUAJBALAQwm4p3+60BndCzXqFNJur3Y9PmABePXuUS7+twptG/MGhHbBORNkCcQDwPnAJ+3mHmvaLvghYAUQjW8iJ//vNCn3eh5o7xwIuBwiWgAsRqHd0lnjCqhxVsraIEhqU3n7ULO2QztYcgyHBhCF/cMrixqlN1zA6fZMzb4bAgkCgQOwGXP3itchzNNsNquT2NI82EcINJ6lDAETQHD2X338+PFT5r/L7Y5WWKYeLwn8X12VyMOl7J9/FhRqn9XIth26EggIwPr6Ovxv6aOuH0Ar5tNnQv+0mm3v9qE6NnWw6UQgKAD7RIuvKQD9jx8z71eX5PwDTfwRmNkkwaYEACdzS1q/rznm0T6ljO6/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",
+   "repos": [
+    {
+     "label": "Logos Arcade repository",
+     "url": "https://raw.githubusercontent.com/vpavlin/gamekit/main/arcade/repo/logos-repo.json"
+    }
+   ],
+   "score": {
+    "unit": "points",
+    "lowerIsBetter": false,
+    "label": "most points, endless"
+   },
+   "rules": [
+    {
+     "version": 1,
+     "verifierSha256": "82d546d9351e644c6a9ce6385a840d184af74eca8b26ac420f8e75e9f905298d",
+     "verifierUrl": "https://github.com/vpavlin/gamekit/releases/download/chimney-v0.1.0/chimney-verifier.wasm",
+     "params": {
+      "endless": true
+     },
+     "pow": {
+      "bits": 10,
+      "memKiB": 8192
+     }
+    }
+   ],
+   "membership": false,
+   "category": "Arcade"
   }
  ]
 }
