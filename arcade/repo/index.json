@@ -1,7 +1,7 @@
 {
  "schemaVersion": 2,
  "repositoryName": "logos-arcade",
- "generatedAt": "2026-12-23T09:11:05Z",
+ "generatedAt": "2026-12-24T07:21:08Z",
  "packages": [
   {
    "name": "arcade",
@@ -796,6 +796,124 @@
       "path": "d229afd698539498f1ae14bb70f7064a49170f2bb5c373017d782379df17c297.png",
       "sha256": "d229afd698539498f1ae14bb70f7064a49170f2bb5c373017d782379df17c297",
       "size": 2650
+     }
+    }
+   ]
+  },
+  {
+   "name": "chimney",
+   "versions": [
+    {
+     "releasedAt": "2026-12-24T07:21:08Z",
+     "publisherRef": "chimney-v0.1.0",
+     "url": "https://github.com/vpavlin/gamekit/releases/download/arcade-repo/chimney-0.1.0.lgx",
+     "size": 1095312,
+     "sha256": "75de5492885414dde433d605b069070aa085df1e836eed242db8ec0b39ce1390",
+     "rootHash": "9e80b6ba9530cc06a88cc11e244c2d5e91440b04150db24a66bf21f27bda985c",
+     "manifest": {
+      "author": "",
+      "category": "games",
+      "dependencies": [
+       {
+        "name": "chimney_core",
+        "version": ">=0.1.0"
+       }
+      ],
+      "description": "Fly Santa's sleigh over a snowy town and drop presents down the chimneys, faster and faster. Deliver sixty, proven with proof of work, and the win can claim an RLN membership; or fly endless nights for a leaderboard checked by replay. Built on gamekit, the Logos game SDK",
+      "display_name": "Proof of Present",
+      "hashes": {
+       "assets": "4f8dbfe8e79330c153d2647f3deeb32131fe3b9c6ece7b3c7b4799b6c0369b66",
+       "root": "9e80b6ba9530cc06a88cc11e244c2d5e91440b04150db24a66bf21f27bda985c",
+       "variants": "ee6c4b6051c79e1d6d714ba55117e0e601912eab86398637b174440a12313c21",
+       "variants/darwin-arm64": "25d5684b2855bb016a3b10a3fb917423cfea55e7259db939b7043905411c5968",
+       "variants/linux-amd64": "25d5684b2855bb016a3b10a3fb917423cfea55e7259db939b7043905411c5968",
+       "variants/linux-arm64": "25d5684b2855bb016a3b10a3fb917423cfea55e7259db939b7043905411c5968"
+      },
+      "icon": "assets/icon.png",
+      "main": {},
+      "manifestVersion": "0.6.0",
+      "name": "chimney",
+      "type": "ui_qml",
+      "version": "0.1.0",
+      "view": "qml/Main.qml"
+     },
+     "signature": {
+      "algorithm": "ed25519",
+      "did": "did:jwk:eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IkluNlNYTUNJTUxhTk8wSXZMMEg5dmllZ3B4UDc1cU9tSThYR2p6NXo2ZU0ifQ",
+      "linkedDids": [],
+      "signature": "RbzEmwmwpQk2rbDJR01A94WOIQwwuqtJKgMM1nM/lAXrHbTmEt+pr1otCVpt7E6mSNIU91GdSrqvPdDrRFDvCA==",
+      "signer": {
+       "name": "Arcade by vpavlin",
+       "url": "https://vpavlin.xyz"
+      },
+      "version": 1
+     },
+     "icon": {
+      "path": "d780a36870b521477f04f793b8591e15a7c874774de5e04082fd53c2915eec45.png",
+      "sha256": "d780a36870b521477f04f793b8591e15a7c874774de5e04082fd53c2915eec45",
+      "size": 22744
+     }
+    }
+   ]
+  },
+  {
+   "name": "chimney_core",
+   "versions": [
+    {
+     "releasedAt": "2026-12-24T07:21:08Z",
+     "publisherRef": "chimney_core-v0.1.0",
+     "url": "https://github.com/vpavlin/gamekit/releases/download/arcade-repo/chimney_core-0.1.0.lgx",
+     "size": 26679548,
+     "sha256": "933c5808b03f54929cb81b0df42d44551bcf43c58b07a62f6088dcffe9431597",
+     "rootHash": "5d6f8ee690eb1070c4314486067954df95ee00e924ef6f9e5885e0b8aa9723b9",
+     "manifest": {
+      "author": "",
+      "category": "games",
+      "dependencies": [
+       {
+        "name": "delivery_module",
+        "version": ">=0.4.0"
+       }
+      ],
+      "description": "Proof of Present on gamekit (the Logos game SDK): the rules and the towns, the game loop and record, the proof of work for the delivered presents, the check of a finished game, the leaderboard (scores checked by replay, over Logos Delivery), and the RLN membership claim (produce_auth / verify_auth)",
+      "display_name": "Proof of Present Core",
+      "hashes": {
+       "assets": "455b651abf1f9e91c923fd55c27530a251a80eb751958009dd51e1ccd36ae8fd",
+       "root": "5d6f8ee690eb1070c4314486067954df95ee00e924ef6f9e5885e0b8aa9723b9",
+       "variants": "14c260b731880d0c4997bdc421ed6a8c3da1883028ba4575af3ffd1fef89f6fd",
+       "variants/darwin-arm64": "64ac3c735a504b389084249502a8d2f5e419e26dd8d63578fadcc33f6d57160f",
+       "variants/linux-amd64": "48238efee116080abbd1f68a087f2e06fe82488c7bffc49cd83060cb9874bdb3",
+       "variants/linux-arm64": "f49314a37ef273a71cd450a05c88b302b0cd5e0eeea8af93bbeb760c95fc0f15"
+      },
+      "icon": "assets/icon.png",
+      "main": {
+       "darwin-arm64": "chimney_core_plugin.dylib",
+       "linux-amd64": "chimney_core_plugin.so",
+       "linux-arm64": "chimney_core_plugin.so"
+      },
+      "manifestVersion": "0.6.0",
+      "name": "chimney_core",
+      "optional_dependencies": [
+       "rln_module"
+      ],
+      "type": "core",
+      "version": "0.1.0"
+     },
+     "signature": {
+      "algorithm": "ed25519",
+      "did": "did:jwk:eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IkluNlNYTUNJTUxhTk8wSXZMMEg5dmllZ3B4UDc1cU9tSThYR2p6NXo2ZU0ifQ",
+      "linkedDids": [],
+      "signature": "JC1bMi2//MAeTwmUjwDTbscNoMyfdoG/xIYHvPt4EB/t2mhJwuILblm7cuMYgNXex+EdU7lX696dKo1zpV1ZDA==",
+      "signer": {
+       "name": "Arcade by vpavlin",
+       "url": "https://vpavlin.xyz"
+      },
+      "version": 1
+     },
+     "icon": {
+      "path": "d780a36870b521477f04f793b8591e15a7c874774de5e04082fd53c2915eec45.png",
+      "sha256": "d780a36870b521477f04f793b8591e15a7c874774de5e04082fd53c2915eec45",
+      "size": 22744
      }
     }
    ]
