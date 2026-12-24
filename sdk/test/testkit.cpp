@@ -56,18 +56,26 @@ Played play(const Spec& spec, const std::string& seedHex, const Options& o) {
     return {seedHex, rec, g.stateHash32(), g.won(), g.tick(), g.summary()};
 }
 
+// The rules' ticks a second (seconds in what the kit prints, and a claim's age).
+static double hzOf(const Spec& sp, const json& params) {
+    Limits lim; std::string why;
+    sp.make(std::string(64, '1'), params, lim, why);
+    return std::max(1, lim.tickHz);
+}
+
 void report(const Spec& spec, const Options& o, int n, const char* label) {
     int won = 0;
     for (int i = 0; i < n; i++) {
         Played pl = play(spec, randomSeed(), o);
         won += pl.won ? 1 : 0;
-        if (o.show) printf("%s: %s %.0f s %s, record %zu B\n", label, pl.won ? "WON " : "lost", pl.ticks / 30.0, pl.summary.dump().c_str(), pl.rec.toBin().size());
+        if (o.show) printf("%s: %s %.0f s %s, record %zu B\n", label, pl.won ? "WON " : "lost", pl.ticks / hzOf(spec, o.params), pl.summary.dump().c_str(), pl.rec.toBin().size());
     }
     printf("%s: the bot won %d/%d\n", label, won, n);
 }
 
 int run(const Spec& sp, const Options& o) {
     fails = 0;
+    const double hz = hzOf(sp, o.params);
     if (sodium_init() < 0) return 1;
     int won = 0;
     int64_t sumTicks = 0;
@@ -78,7 +86,7 @@ int run(const Spec& sp, const Options& o) {
         if (pl.won) { won++; sumTicks += pl.ticks; last = pl; }
         maxBin = std::max(maxBin, pl.rec.toBin().size());
         if (o.show) printf("game %d: %s %lld ticks (%.0f s) %s, %zu inputs, record %zu B\n", i, pl.won ? "WON " : "lost", (long long)pl.ticks,
-                           pl.ticks / 30.0, pl.summary.dump().c_str(), pl.rec.inputs.size(), pl.rec.toBin().size());
+                           pl.ticks / hz, pl.summary.dump().c_str(), pl.rec.inputs.size(), pl.rec.toBin().size());
         // (1) replay to the same state, (2) through JSON and binary
         std::vector<Digest> dg;
         json r = replay(sp, pl.seed, o.params, pl.rec, true, &dg);
@@ -93,7 +101,7 @@ int run(const Spec& sp, const Options& o) {
             CHECK(c.value("ok", false), "won game fails its check: %s", c.dump().c_str());
         }
     }
-    printf("bot: %d/%d won, avg win %.0f s, largest record %zu B\n", won, o.games, won ? sumTicks / 30.0 / won : 0.0, maxBin);
+    printf("bot: %d/%d won, avg win %.0f s, largest record %zu B\n", won, o.games, won ? sumTicks / hz / won : 0.0, maxBin);
     CHECK(won >= o.minWins, "the bot won %d (want %d): rules too hard for it?", won, o.minWins);
     if (!last.won) { printf("%d failures\n", fails); return fails ? fails : 1; }
 
@@ -174,11 +182,13 @@ int run(const Spec& sp, const Options& o) {
         CHECK(payload.size() <= kMaxClaimBytes, "claim too big for the allocator (4096 B per request)");
         GifterConfig cfg; std::string why;
         Limits lim; sp.make(seedHex, o.params, lim, why);
-        CHECK(GifterConfig::fromJson({{"games", {{{"game", sp.id}, {"rulesVersion", sp.rulesVersion}, {"params", o.params}, {"pow", o.pow.toJson()},
-                                                  {"minChunks", lim.goalChunks}, {"minTicks", lim.minTicks}}}}}, cfg, why), "cfg: %s", why.c_str());
+        const bool allowed = GifterConfig::fromJson({{"games", {{{"game", sp.id}, {"rulesVersion", sp.rulesVersion}, {"params", o.params}, {"pow", o.pow.toJson()},
+                                                  {"minChunks", lim.goalChunks}, {"minTicks", lim.minTicks}}}}}, cfg, why);
+        CHECK(allowed, "no gifter can allow these rules: %s (a win needs at least one proof: Limits::goalChunks)", why.c_str());
+        if (!allowed) return fails;
         auto lookup = [&](uint64_t id, Beacon& out, std::string& w, bool& un) { un = false; if (id != b.id) { w = "unknown"; return false; } out = b; return true; };
         auto vf = [&](const Allowed&) { return nativeVerifier(sp); };
-        const int64_t now = b.tsMs + (pl.ticks * 1000 / 30) + 5000;
+        const int64_t now = b.tsMs + (int64_t)(pl.ticks * 1000 / hz) + 5000;
         json req = {{"auth_type", kAuthType}, {"domain", "logos-test"}, {"action_hex", toHex(action, 32)}, {"payload_hex", toHex(payload.data(), payload.size())}};
         json v = verifyClaim(req, cfg, vf, lookup, now);
         CHECK(v.value("ok", false) && v.value("nullifier", "") == seedHex, "good claim refused: %s", v.dump().c_str());
